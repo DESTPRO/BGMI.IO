@@ -1,0 +1,1967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#070b10" />
+<title>DilliTransit — All-Delhi Live Bus Tracker</title>
+<style>
+  :root {
+    --bg: #070b10;
+    --surface: #0e141f;
+    --glass: rgba(11, 16, 25, 0.82);
+    --glass-hi: rgba(9, 13, 21, 0.94);
+    --border: rgba(255, 255, 255, 0.10);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --dim: #64748b;
+    --ev: #0ea5e9;
+    --ac: #ef4444;
+    --cluster: #f97316;
+    --emerald: #10b981;
+    --amber: #f59e0b;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font); font-size: 13px; line-height: 1.4;
+    user-select: none; -webkit-user-select: none;
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
+  button, input, select { font-family: inherit; color: inherit; outline: none; }
+  button { cursor: pointer; border: none; background: none; }
+
+  .glass {
+    background: var(--glass);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--border);
+  }
+  .glass-hi {
+    background: var(--glass-hi);
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    border: 1px solid var(--border);
+  }
+  .no-sb::-webkit-scrollbar { display: none; }
+  .no-sb { -ms-overflow-style: none; scrollbar-width: none; }
+  .thin-sb::-webkit-scrollbar { width: 4px; }
+  .thin-sb::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 99px; }
+
+  /* 1. Map Viewports */
+  #map-canvas, #gmap-host {
+    position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+  }
+  #map-canvas { z-index: 1; touch-action: none; background: #070b10; }
+  #gmap-host { z-index: 2; display: none; background: #070b10; }
+  #gmap-host.active { display: block; }
+
+  /* 2. Top Navigation */
+  #top-nav {
+    position: fixed; top: 10px; left: 10px; right: 10px; z-index: 30;
+    display: flex; flex-direction: column; gap: 7px; pointer-events: none;
+  }
+  .nav-bar {
+    width: 100%; max-width: 560px; padding: 6px 8px; border-radius: 16px;
+    display: flex; align-items: center; gap: 7px; pointer-events: auto;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.48);
+  }
+  .brand { display: flex; align-items: center; gap: 7px; padding-left: 4px; flex-shrink: 0; }
+  .live-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--emerald);
+    box-shadow: 0 0 8px var(--emerald); animation: pulse 2s ease-in-out infinite;
+  }
+  .live-dot.amber { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+  .brand-name { font-weight: 700; font-size: 13.5px; letter-spacing: -0.02em; color: #fff; }
+
+  .search-wrap { position: relative; flex: 1; min-width: 0; }
+  .search-wrap svg.s-ico {
+    position: absolute; left: 9px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); pointer-events: none;
+  }
+  #search-input {
+    width: 100%; padding: 7px 26px 7px 28px; border-radius: 10px; font-size: 12px;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.06); color: #fff;
+  }
+  #search-input::placeholder { color: var(--muted); }
+  #btn-clear-search {
+    position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+    width: 20px; height: 20px; border-radius: 50%; display: none;
+    align-items: center; justify-content: center; color: var(--muted);
+  }
+  #btn-clear-search.show { display: inline-flex; }
+
+  .btn-white {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 7px 11px; border-radius: 10px; background: #fff; color: #070b10;
+    font-size: 11px; font-weight: 700; flex-shrink: 0; transition: transform .12s;
+  }
+  .btn-white:active { transform: scale(0.96); }
+  .btn-icon {
+    width: 32px; height: 32px; border-radius: 10px;
+    background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #cbd5e1; flex-shrink: 0;
+  }
+  .btn-icon:hover { background: rgba(255,255,255,0.12); color: #fff; }
+
+  #search-dropdown {
+    display: none; width: 100%; max-width: 440px; max-height: 230px; overflow-y: auto;
+    border-radius: 14px; padding: 5px; pointer-events: auto;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.68);
+  }
+  #search-dropdown.show { display: block; }
+  .sr-row {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 8px 10px; border-radius: 10px; text-align: left;
+  }
+  .sr-row:hover { background: rgba(255,255,255,0.07); }
+
+  .zone-row {
+    display: flex; align-items: center; gap: 6px; overflow-x: auto;
+    pointer-events: auto; padding-bottom: 2px; max-width: 560px;
+  }
+  .zone-pill {
+    padding: 5px 11px; border-radius: 99px; font-size: 11px; font-weight: 600;
+    white-space: nowrap; flex-shrink: 0; color: #cbd5e1;
+  }
+  .zone-pill.active { background: #fff; color: #070b10; border-color: #fff; }
+
+  /* Map Engine Status Pill */
+  #map-engine-pill {
+    pointer-events: auto; width: fit-content; padding: 4px 9px; border-radius: 99px;
+    font-size: 10px; font-weight: 600; color: #cbd5e1;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+
+  /* 3. Right Map Controls */
+  #map-ctrls {
+    position: fixed; right: 10px; top: 106px; z-index: 25;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
+  }
+  .ctrl-pill {
+    height: 34px; padding: 0 11px; border-radius: 11px; font-size: 11px; font-weight: 600;
+    color: #fff; display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+  }
+  .ctrl-pill.on { background: #fff; color: #070b10; border-color: #fff; }
+  .ctrl-sq {
+    width: 36px; height: 36px; border-radius: 11px; color: #e2e8f0;
+    display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+  }
+  .zoom-box {
+    display: flex; flex-direction: column; border-radius: 11px; overflow: hidden;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+  }
+  .zoom-box button {
+    width: 36px; height: 34px; display: flex; align-items: center; justify-content: center; color: #e2e8f0;
+  }
+  .zoom-box button:first-child { border-bottom: 1px solid var(--border); }
+
+  /* 4. 3-Tab Bottom Sheet (Mobile) / Left Floating Sidebar (Desktop) */
+  #sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 84vh; z-index: 35;
+    border-radius: 22px 22px 0 0; display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 -12px 40px rgba(0,0,0,0.68);
+    transition: transform .28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #sheet.peek { transform: translateY(calc(100% - 132px)); }
+  #sheet.half { transform: translateY(calc(100% - 45vh)); }
+  #sheet.full { transform: translateY(10vh); }
+
+  #sheet-handle {
+    width: 100%; padding: 9px 0 5px; display: flex; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+  }
+  .handle-bar { width: 38px; height: 4px; border-radius: 99px; background: rgba(255,255,255,0.22); }
+  .sheet-head {
+    padding: 2px 14px 10px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+  }
+  .tab-bar {
+    display: inline-flex; background: rgba(255,255,255,0.05); padding: 3px;
+    border-radius: 10px; border: 1px solid var(--border); gap: 2px;
+  }
+  .tab-btn {
+    padding: 5px 11px; border-radius: 7px; font-size: 11px; font-weight: 600; color: var(--muted);
+  }
+  .tab-btn.active { background: #fff; color: #070b10; font-weight: 700; }
+  #sheet-body { flex: 1; overflow-y: auto; padding: 12px 14px 22px; }
+
+  .card {
+    background: rgba(255,255,255,0.035); border: 1px solid var(--border);
+    border-radius: 14px; padding: 11px 12px; margin-bottom: 8px;
+  }
+  .bus-row {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; text-align: left;
+  }
+  .bus-row:hover { background: rgba(255,255,255,0.065); }
+  .r-badge {
+    padding: 4px 8px; border-radius: 8px; font-weight: 700; font-size: 12px;
+    color: #fff; min-width: 44px; text-align: center; flex-shrink: 0;
+  }
+  .meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .tag-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .tag {
+    padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 600;
+    background: rgba(255,255,255,0.07); color: #cbd5e1;
+  }
+  .tag.good { background: rgba(16,185,129,0.16); color: #34d399; }
+  .tag.warn { background: rgba(245,158,11,0.16); color: #fbbf24; }
+  .tag.pink { background: rgba(236,72,153,0.16); color: #f472b6; }
+
+  .act-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px; }
+  .act-btn {
+    padding: 9px 8px; border-radius: 10px; font-size: 11.5px; font-weight: 600;
+    background: rgba(255,255,255,0.08); color: #fff; text-align: center;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .act-btn.primary { background: #fff; color: #070b10; font-weight: 700; }
+
+  /* Timeline */
+  .tl-item { position: relative; padding: 0 0 13px 22px; }
+  .tl-line {
+    position: absolute; left: 4px; top: 10px; bottom: 0; width: 2px;
+    background: rgba(255,255,255,0.15);
+  }
+  .tl-line.passed { background: rgba(255,255,255,0.06); }
+  .tl-dot {
+    position: absolute; left: 0; top: 3px; width: 10px; height: 10px;
+    border-radius: 50%; border: 2px solid #64748b; background: #070b10;
+  }
+  .tl-dot.next { background: var(--emerald); border-color: #fff; box-shadow: 0 0 8px var(--emerald); }
+  .tl-dot.passed { background: #1e293b; border-color: #334155; }
+  .tl-bus {
+    position: absolute; left: -4px; width: 10px; height: 10px;
+    border-radius: 50%; border: 2px solid #fff;
+  }
+
+  /* 5. LIVE OUTSIDE VIEW (STRICTLY DRIVER VIEW & BACK VIEW ONLY) */
+  #live-view {
+    position: fixed; inset: 0; width: 100%; height: 100%; z-index: 200;
+    background: #070b10; display: none; overflow: hidden;
+  }
+  #live-view.open { display: block; }
+  #street-bg-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; display: block;
+  }
+  #sv-wrap {
+    position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2;
+    display: none; overflow: hidden;
+  }
+  #sv-wrap.active { display: block; }
+  #sv-container {
+    width: 100%; height: 100%;
+    transform-origin: center 46%;
+    will-change: transform;
+  }
+  #bus-fg-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3;
+    display: block; pointer-events: none;
+  }
+
+  .lv-top {
+    position: fixed; top: 12px; left: 12px; right: 12px; z-index: 210;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    pointer-events: none;
+  }
+  .lv-top > * { pointer-events: auto; }
+  .seg-2 { display: inline-flex; padding: 3px; border-radius: 12px; gap: 3px; }
+  .seg-2 button {
+    padding: 6px 12px; border-radius: 9px; font-size: 11px; font-weight: 600; color: #cbd5e1;
+  }
+  .seg-2 button.active { background: #fff; color: #070b10; font-weight: 700; }
+
+  .lv-hud {
+    position: fixed; bottom: 14px; left: 12px; right: 12px; z-index: 210;
+    max-width: 480px; margin: 0 auto; border-radius: 16px; padding: 11px 13px;
+    display: flex; flex-direction: column; gap: 9px;
+  }
+  .lv-hud-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .lv-hud-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .status-pill {
+    display: inline-block; padding: 2px 6px; border-radius: 6px;
+    font-size: 10px; font-weight: 700; letter-spacing: .03em;
+  }
+  .st-moving { background: rgba(16,185,129,0.18); color: #34d399; }
+  .st-stop { background: rgba(245,158,11,0.18); color: #fbbf24; }
+
+  /* 6. Modals */
+  .modal-bg {
+    position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,0.76);
+    backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 470px; max-height: 88vh; border-radius: 20px;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-head {
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-body { padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+  .field-label { display: block; font-size: 11px; font-weight: 600; color: #cbd5e1; margin-bottom: 5px; }
+  .field-hint { font-size: 11px; color: var(--muted); margin-bottom: 8px; line-height: 1.45; }
+  .text-in, .sel-in {
+    width: 100%; padding: 9px 11px; border-radius: 11px; font-size: 12px;
+    background: rgba(0,0,0,0.48); border: 1px solid var(--border); color: #fff;
+  }
+  .sel-in option { background: #0e141f; color: #fff; }
+  pre.code {
+    background: rgba(0,0,0,0.58); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px; font-size: 10px; color: #94a3b8; overflow-x: auto; line-height: 1.45;
+  }
+
+  /* Toast */
+  #toast {
+    position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 400;
+    padding: 8px 16px; border-radius: 99px; font-size: 12px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: opacity .2s; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; }
+
+  @media (min-width: 768px) {
+    #top-nav { left: 14px; top: 14px; right: auto; width: 400px; }
+    #map-ctrls { top: 14px; right: 14px; }
+    #sheet {
+      top: 144px; left: 14px; right: auto; bottom: 14px; width: 400px; height: auto;
+      border-radius: 18px; transform: none !important;
+    }
+    #sheet-handle { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 1. MAP VIEWPORTS (INSTANT CANVAS FALLBACK + REAL 3D GOOGLE MAP) -->
+<canvas id="map-canvas"></canvas>
+<div id="gmap-host"></div>
+
+<!-- 2. TOP FLOATING NAVIGATION -->
+<header id="top-nav">
+  <div class="nav-bar glass-hi">
+    <div class="brand">
+      <span class="live-dot"></span>
+      <span class="brand-name">DilliTransit</span>
+    </div>
+    <div class="search-wrap">
+      <svg class="s-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="search-input" type="text" autocomplete="off" placeholder="Route or stop..." />
+      <button id="btn-clear-search" type="button" aria-label="Clear search">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+      </button>
+    </div>
+    <button id="btn-live-view" class="btn-white" type="button">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span>Live View</span>
+    </button>
+    <button id="btn-settings" class="btn-icon" type="button" title="Settings" aria-label="Settings">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+    </button>
+  </div>
+
+  <div id="search-dropdown" class="glass-hi thin-sb"></div>
+
+  <div class="zone-row no-sb">
+    <button class="zone-pill glass active" data-zone="ALL" type="button">All</button>
+    <button class="zone-pill glass" data-zone="West" type="button">West</button>
+    <button class="zone-pill glass" data-zone="Central" type="button">Central</button>
+    <button class="zone-pill glass" data-zone="South" type="button">South</button>
+    <button class="zone-pill glass" data-zone="North" type="button">North</button>
+    <button class="zone-pill glass" data-zone="East" type="button">East</button>
+    <button class="zone-pill glass" data-zone="AC EV" type="button">AC EV</button>
+    <button class="zone-pill glass" data-zone="Airport" type="button">Airport</button>
+  </div>
+
+  <button id="map-engine-pill" class="glass-hi" type="button">
+    <span id="engine-dot" class="live-dot amber"></span>
+    <span id="engine-text">Connecting Google 3D...</span>
+  </button>
+</header>
+
+<!-- 3. RIGHT MAP CONTROLS -->
+<div id="map-ctrls">
+  <button id="btn-map-style" class="ctrl-pill glass-hi" type="button">Dark 3D</button>
+  <button id="btn-map-tilt" class="ctrl-pill glass-hi on" type="button">3D Tilt</button>
+  <button id="btn-gps" class="ctrl-sq glass-hi" type="button" title="Locate Me" aria-label="Locate Me">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/></svg>
+  </button>
+  <div class="zoom-box glass-hi">
+    <button id="btn-zoom-in" type="button" aria-label="Zoom In"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg></button>
+    <button id="btn-zoom-out" type="button" aria-label="Zoom Out"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" x2="19" y1="12" y2="12"/></svg></button>
+  </div>
+</div>
+
+<!-- 4. 3-TAB BOTTOM SHEET (LIVE / PLAN / ALARMS) -->
+<aside id="sheet" class="glass-hi half">
+  <div id="sheet-handle"><div class="handle-bar"></div></div>
+  <div class="sheet-head">
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="live" type="button">Live</button>
+      <button class="tab-btn" data-tab="plan" type="button">Plan</button>
+      <button class="tab-btn" data-tab="alarms" type="button">Alarms</button>
+    </div>
+    <span class="tabular" style="font-size:11px;color:#94a3b8;"><b id="live-count" style="color:#34d399;">48</b> live</span>
+  </div>
+  <div id="sheet-body" class="thin-sb"></div>
+</aside>
+
+<!-- 5. LIVE OUTSIDE VIEW (STRICTLY DRIVER VIEW & BACK VIEW ONLY) -->
+<div id="live-view">
+  <!-- Fallback 60 FPS Perspective Delhi Street Canvas (z-index: 1) -->
+  <canvas id="street-bg-canvas"></canvas>
+  <!-- Real Google Street View Panorama Container (z-index: 2) -->
+  <div id="sv-wrap"><div id="sv-container"></div></div>
+  <!-- Transparent Foreground Bus Cockpit / Rear Bus Canvas (z-index: 3) -->
+  <canvas id="bus-fg-canvas"></canvas>
+
+  <!-- Top Bar -->
+  <div class="lv-top">
+    <button id="btn-close-lv" class="glass-hi" type="button" style="padding:7px 11px;border-radius:11px;font-size:12px;font-weight:700;color:#fff;display:inline-flex;align-items:center;gap:4px;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
+      Map
+    </button>
+
+    <!-- Strictly 2 Tabs: Driver View | Back View -->
+    <div class="seg-2 glass-hi">
+      <button id="btn-cam-driver" class="active" type="button">Driver View</button>
+      <button id="btn-cam-back" type="button">Back View</button>
+    </div>
+
+    <button id="btn-sv-status" class="glass-hi" type="button" style="padding:7px 10px;border-radius:11px;font-size:10.5px;font-weight:600;color:#e2e8f0;display:inline-flex;align-items:center;gap:6px;">
+      <span id="sv-dot" class="live-dot amber"></span>
+      <span id="sv-label">Delhi Road Sim</span>
+    </button>
+  </div>
+
+  <!-- Compact Bottom Telemetry Card -->
+  <div class="lv-hud glass-hi">
+    <div class="lv-hud-top">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <span id="lv-route" class="r-badge" style="background:#ef4444;">925</span>
+        <div style="min-width:0;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span id="lv-status" class="status-pill st-moving">MOVING</span>
+            <span id="lv-fleet" style="font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">DTC AC Red</span>
+          </div>
+          <div id="lv-stop" style="font-size:13px;font-weight:700;color:#fff;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Next: Nangloi Chowk</div>
+        </div>
+      </div>
+      <div style="text-align:right;flex-shrink:0;" class="tabular">
+        <div id="lv-speed" style="font-size:16px;font-weight:700;color:#fff;line-height:1;">32 <span style="font-size:10px;font-weight:500;color:#94a3b8;">km/h</span></div>
+        <div id="lv-eta" style="font-size:11px;font-weight:600;color:#34d399;margin-top:3px;">1 min • 320 m</div>
+      </div>
+    </div>
+    <div class="lv-hud-actions">
+      <button id="btn-lv-next-bus" class="act-btn" type="button">Next Bus</button>
+      <button id="btn-lv-stops" class="act-btn" type="button">Stops</button>
+    </div>
+  </div>
+</div>
+
+<!-- 6. SETTINGS MODAL -->
+<div id="settings-modal" class="modal-bg">
+  <div class="modal-card glass-hi">
+    <div class="modal-head">
+      <div style="font-size:14px;font-weight:700;color:#fff;">Settings & API Diagnostics</div>
+      <button id="btn-close-settings" class="btn-icon" type="button" aria-label="Close">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body thin-sb">
+      <div class="card" style="margin:0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span class="field-label" style="margin:0;">Google Maps & Street View API Key</span>
+          <span id="diag-badge" class="tag warn">Checking...</span>
+        </div>
+        <p class="field-hint">Pre-wired for real 3D Google Maps and live Google Street View behind Driver View and Back View. Falls back automatically if restricted.</p>
+        <input id="inp-gmaps-key" class="text-in" type="text" placeholder="Google Maps JS API Key" />
+        <div style="display:flex;gap:8px;margin-top:9px;">
+          <button id="btn-save-gmaps" class="btn-white" style="flex:1;justify-content:center;padding:9px;" type="button">Reload Google Maps</button>
+          <button id="btn-use-offline" class="act-btn" style="padding:9px 12px;font-size:11px;" type="button">Offline Map</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin:0;">
+        <label class="field-label">Delhi OTD GTFS-RT Proxy URL (Optional Real GPS)</label>
+        <p class="field-hint">Paste your Cloudflare Worker URL decoding otd.delhi.gov.in VehiclePositions.pb to JSON.</p>
+        <input id="inp-otd-url" class="text-in" type="url" placeholder="https://delhi-otd-proxy.workers.dev/live" />
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;margin-bottom:6px;">
+          <span style="font-size:11px;color:#cbd5e1;font-weight:600;">Cloudflare Worker Template</span>
+          <button id="btn-copy-worker" class="act-btn" style="padding:4px 9px;font-size:10px;" type="button">Copy Code</button>
+        </div>
+        <pre id="worker-code" class="code">import GtfsRealtimeBindings from 'gtfs-realtime-bindings';
+export default {
+  async fetch(req, env) {
+    const u = 'https://otd.delhi.gov.in/api/realtime/VehiclePositions.pb?key=' + env.OTD_API_KEY;
+    const r = await fetch(u, { headers: { 'x-api-key': env.OTD_API_KEY } });
+    const feed = GtfsRealtimeBindings.transit_realtime.FeedMessage.decode(new Uint8Array(await r.arrayBuffer()));
+    const out = feed.entity.filter(e => e.vehicle?.position).map(e => ({
+      id: e.vehicle.vehicle?.label || e.id,
+      routeId: e.vehicle.trip?.routeId || '925',
+      lat: e.vehicle.position.latitude, lng: e.vehicle.position.longitude,
+      bearing: e.vehicle.position.bearing || 0,
+      speed: Math.round((e.vehicle.position.speed || 0) * 3.6)
+    }));
+    return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+  }
+};</pre>
+        <button id="btn-save-otd" class="btn-white" style="width:100%;justify-content:center;padding:9px;margin-top:9px;" type="button">Save Feed URL</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 7. TOAST -->
+<div id="toast" class="glass-hi"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  // =========================================================================
+  // 1. PRE-WIRED API KEY & SAFE STORAGE
+  // =========================================================================
+  const DEFAULT_GMAPS_KEY = 'AIzaSyDbQS5NKULHYSuU77bx3bjLEeNliZhgRdc';
+  var memStore = {};
+  function sGet(k, d) {
+    try { var v = window.localStorage.getItem(k); return v !== null ? v : d; }
+    catch (e) { return (k in memStore) ? memStore[k] : d; }
+  }
+  function sSet(k, v) {
+    memStore[k] = String(v);
+    try { window.localStorage.setItem(k, String(v)); } catch (e) {}
+  }
+  function sCopy(text, msg) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+      showToast(msg);
+    } catch (e) { showToast('Copy unavailable'); }
+  }
+
+  // =========================================================================
+  // 2. ALL-DELHI 16-ROUTE NETWORK (48 LIVE BUSES, ROAD-ALIGNED GPS)
+  // =========================================================================
+  var FLEET = {
+    'DTC AC Red':     { color: '#ef4444', dark: '#991b1b', light: '#f87171', prefix: 'DL 1PC ' },
+    'DTC EV Blue':    { color: '#0ea5e9', dark: '#0369a1', light: '#38bdf8', prefix: 'DL 51EV ' },
+    'Cluster Orange': { color: '#f97316', dark: '#9a3412', light: '#fb923c', prefix: 'DL 1PD ' }
+  };
+
+  var ROUTES = {
+    '925': { id: '925', zone: 'West', fleet: 'DTC AC Red', stops: [
+      { name: 'Nilothi Village', lat: 28.6540, lng: 77.0560 },
+      { name: 'Jal Board Office', lat: 28.6625, lng: 77.0558 },
+      { name: 'Nangloi Depot', lat: 28.6780, lng: 77.0605 },
+      { name: 'Nangloi Chowk', lat: 28.6826, lng: 77.0652 },
+      { name: 'Peeragarhi Chowk', lat: 28.6793, lng: 77.0991 },
+      { name: 'Paschim Vihar', lat: 28.6765, lng: 77.1108 },
+      { name: 'Punjabi Bagh', lat: 28.6695, lng: 77.1392 },
+      { name: 'Moti Nagar', lat: 28.6579, lng: 77.1425 },
+      { name: 'Patel Nagar', lat: 28.6512, lng: 77.1688 },
+      { name: 'Karol Bagh', lat: 28.6442, lng: 77.1889 },
+      { name: 'Connaught Place', lat: 28.6328, lng: 77.2197 },
+      { name: 'Old Delhi Railway Station', lat: 28.6619, lng: 77.2279 }
+    ]},
+    '907': { id: '907', zone: 'West', fleet: 'Cluster Orange', stops: [
+      { name: 'Nilothi More', lat: 28.6525, lng: 77.0510 },
+      { name: 'Ranhola', lat: 28.6462, lng: 77.0435 },
+      { name: 'Nangloi', lat: 28.6826, lng: 77.0652 },
+      { name: 'Mundka', lat: 28.6829, lng: 77.0395 },
+      { name: 'Udyog Nagar', lat: 28.6798, lng: 77.0942 },
+      { name: 'Peeragarhi', lat: 28.6793, lng: 77.0991 },
+      { name: 'Madhuban Chowk', lat: 28.7036, lng: 77.1314 },
+      { name: 'Rohini Sector 7', lat: 28.7115, lng: 77.1192 },
+      { name: 'Rithala', lat: 28.7208, lng: 77.1072 }
+    ]},
+    '926': { id: '926', zone: 'West', fleet: 'DTC AC Red', stops: [
+      { name: 'Tikri Border', lat: 28.6865, lng: 76.9685 },
+      { name: 'Mundka', lat: 28.6829, lng: 77.0395 },
+      { name: 'Nangloi', lat: 28.6826, lng: 77.0652 },
+      { name: 'Peeragarhi', lat: 28.6793, lng: 77.0991 },
+      { name: 'Punjabi Bagh', lat: 28.6695, lng: 77.1392 },
+      { name: 'Zakhira', lat: 28.6652, lng: 77.1618 },
+      { name: 'Anand Parbat', lat: 28.6638, lng: 77.1765 },
+      { name: 'Karol Bagh', lat: 28.6442, lng: 77.1889 },
+      { name: 'Paharganj', lat: 28.6455, lng: 77.2135 },
+      { name: 'Old Delhi', lat: 28.6619, lng: 77.2279 }
+    ]},
+    '947': { id: '947', zone: 'West', fleet: 'DTC EV Blue', stops: [
+      { name: 'Nangloi', lat: 28.6826, lng: 77.0652 },
+      { name: 'Nilothi', lat: 28.6540, lng: 77.0560 },
+      { name: 'Vikaspuri', lat: 28.6382, lng: 77.0715 },
+      { name: 'Janakpuri District Centre', lat: 28.6285, lng: 77.0815 },
+      { name: 'Dabri More', lat: 28.6122, lng: 77.0842 },
+      { name: 'Dwarka Sector 1', lat: 28.5985, lng: 77.0672 },
+      { name: 'Dwarka Sector 10', lat: 28.5812, lng: 77.0575 }
+    ]},
+    '764': { id: '764', zone: 'South', fleet: 'DTC EV Blue', stops: [
+      { name: 'Najafgarh', lat: 28.6092, lng: 76.9798 },
+      { name: 'Uttam Nagar', lat: 28.6248, lng: 77.0652 },
+      { name: 'Janakpuri', lat: 28.6285, lng: 77.0815 },
+      { name: 'Dhaula Kuan', lat: 28.5918, lng: 77.1618 },
+      { name: 'AIIMS', lat: 28.5672, lng: 77.2100 },
+      { name: 'South Extension', lat: 28.5692, lng: 77.2228 },
+      { name: 'Nehru Place', lat: 28.5494, lng: 77.2519 }
+    ]},
+    '534': { id: '534', zone: 'East', fleet: 'DTC AC Red', stops: [
+      { name: 'Anand Vihar ISBT', lat: 28.6469, lng: 77.3160 },
+      { name: 'Karkardooma', lat: 28.6485, lng: 77.3048 },
+      { name: 'Preet Vihar', lat: 28.6416, lng: 77.2952 },
+      { name: 'ITO', lat: 28.6282, lng: 77.2412 },
+      { name: 'India Gate', lat: 28.6129, lng: 77.2295 },
+      { name: 'AIIMS', lat: 28.5672, lng: 77.2100 },
+      { name: 'Hauz Khas', lat: 28.5494, lng: 77.2001 },
+      { name: 'Mehrauli', lat: 28.5202, lng: 77.1785 }
+    ]},
+    '405': { id: '405', zone: 'South', fleet: 'Cluster Orange', stops: [
+      { name: 'Mori Gate', lat: 28.6651, lng: 77.2212 },
+      { name: 'Kashmiri Gate ISBT', lat: 28.6675, lng: 77.2278 },
+      { name: 'ITO', lat: 28.6282, lng: 77.2412 },
+      { name: 'Ashram', lat: 28.5712, lng: 77.2592 },
+      { name: 'Lajpat Nagar', lat: 28.5677, lng: 77.2433 },
+      { name: 'Kalkaji', lat: 28.5495, lng: 77.2588 },
+      { name: 'Badarpur Border', lat: 28.4932, lng: 77.3032 }
+    ]},
+    '423': { id: '423', zone: 'South', fleet: 'DTC AC Red', stops: [
+      { name: 'Mori Gate', lat: 28.6651, lng: 77.2212 },
+      { name: 'Red Fort', lat: 28.6562, lng: 77.2410 },
+      { name: 'Delhi Gate', lat: 28.6412, lng: 77.2405 },
+      { name: 'ITO', lat: 28.6282, lng: 77.2412 },
+      { name: 'AIIMS', lat: 28.5672, lng: 77.2100 },
+      { name: 'Saket', lat: 28.5245, lng: 77.2066 },
+      { name: 'Ambedkar Nagar', lat: 28.5192, lng: 77.2325 }
+    ]},
+    '620': { id: '620', zone: 'South', fleet: 'DTC EV Blue', stops: [
+      { name: 'Hauz Khas', lat: 28.5494, lng: 77.2001 },
+      { name: 'Green Park', lat: 28.5597, lng: 77.2068 },
+      { name: 'AIIMS', lat: 28.5672, lng: 77.2100 },
+      { name: 'Safdarjung', lat: 28.5792, lng: 77.1995 },
+      { name: 'Connaught Place', lat: 28.6328, lng: 77.2197 },
+      { name: 'Shivaji Stadium', lat: 28.6288, lng: 77.2145 }
+    ]},
+    '729': { id: '729', zone: 'Central', fleet: 'Cluster Orange', stops: [
+      { name: 'Uttam Nagar', lat: 28.6248, lng: 77.0652 },
+      { name: 'Tilak Nagar', lat: 28.6366, lng: 77.0965 },
+      { name: 'Rajouri Garden', lat: 28.6492, lng: 77.1225 },
+      { name: 'Kirti Nagar', lat: 28.6556, lng: 77.1505 },
+      { name: 'Patel Nagar', lat: 28.6512, lng: 77.1688 },
+      { name: 'Connaught Place', lat: 28.6328, lng: 77.2197 },
+      { name: 'Mori Gate', lat: 28.6651, lng: 77.2212 }
+    ]},
+    '853': { id: '853', zone: 'North', fleet: 'DTC AC Red', stops: [
+      { name: 'Najafgarh', lat: 28.6092, lng: 76.9798 },
+      { name: 'Nangloi', lat: 28.6826, lng: 77.0652 },
+      { name: 'Peeragarhi', lat: 28.6793, lng: 77.0991 },
+      { name: 'Rohini West', lat: 28.7148, lng: 77.1145 },
+      { name: 'Pitampura', lat: 28.7036, lng: 77.1314 },
+      { name: 'Azadpur', lat: 28.7072, lng: 77.1755 },
+      { name: 'GTB Nagar', lat: 28.6982, lng: 77.2065 }
+    ]},
+    '879': { id: '879', zone: 'Central', fleet: 'DTC EV Blue', stops: [
+      { name: 'Janakpuri', lat: 28.6285, lng: 77.0815 },
+      { name: 'Hari Nagar', lat: 28.6275, lng: 77.1085 },
+      { name: 'Maya Puri', lat: 28.6282, lng: 77.1225 },
+      { name: 'Naraina', lat: 28.6285, lng: 77.1385 },
+      { name: 'Dhaula Kuan', lat: 28.5918, lng: 77.1618 },
+      { name: 'India Gate', lat: 28.6129, lng: 77.2295 },
+      { name: 'Shivaji Stadium', lat: 28.6288, lng: 77.2145 }
+    ]},
+    '100': { id: '100', zone: 'North', fleet: 'DTC EV Blue', stops: [
+      { name: 'Adarsh Nagar', lat: 28.7162, lng: 77.1705 },
+      { name: 'Azadpur', lat: 28.7072, lng: 77.1755 },
+      { name: 'Model Town', lat: 28.7025, lng: 77.1935 },
+      { name: 'Vishwavidyalaya', lat: 28.6952, lng: 77.2148 },
+      { name: 'Civil Lines', lat: 28.6775, lng: 77.2242 },
+      { name: 'Kashmere Gate', lat: 28.6675, lng: 77.2278 },
+      { name: 'Kendriya Terminal', lat: 28.6215, lng: 77.2065 }
+    ]},
+    '165': { id: '165', zone: 'East', fleet: 'Cluster Orange', stops: [
+      { name: 'Anand Vihar', lat: 28.6469, lng: 77.3160 },
+      { name: 'Seelampur', lat: 28.6698, lng: 77.2665 },
+      { name: 'Shastri Park', lat: 28.6682, lng: 77.2505 },
+      { name: 'Kashmere Gate', lat: 28.6675, lng: 77.2278 },
+      { name: 'Civil Lines', lat: 28.6775, lng: 77.2242 },
+      { name: 'Rohini Sector 18', lat: 28.7385, lng: 77.1395 }
+    ]},
+    'E-44': { id: 'E-44', zone: 'Airport', fleet: 'DTC EV Blue', stops: [
+      { name: 'Connaught Place', lat: 28.6328, lng: 77.2197 },
+      { name: 'Dhaula Kuan', lat: 28.5918, lng: 77.1618 },
+      { name: 'Mahipalpur', lat: 28.5455, lng: 77.1215 },
+      { name: 'Aerocity', lat: 28.5488, lng: 77.1208 },
+      { name: 'IGI Airport Terminal 3', lat: 28.5562, lng: 77.0868 }
+    ]},
+    'OMS': { id: 'OMS', zone: 'Central', fleet: 'DTC AC Red', loop: true, stops: [
+      { name: 'Peeragarhi', lat: 28.6793, lng: 77.0991 },
+      { name: 'Madhuban Chowk', lat: 28.7036, lng: 77.1314 },
+      { name: 'Azadpur', lat: 28.7072, lng: 77.1755 },
+      { name: 'Majnu Ka Tila', lat: 28.7005, lng: 77.2265 },
+      { name: 'ISBT', lat: 28.6675, lng: 77.2278 },
+      { name: 'Sarai Kale Khan', lat: 28.5892, lng: 77.2555 },
+      { name: 'Nehru Place', lat: 28.5494, lng: 77.2519 },
+      { name: 'IIT Gate', lat: 28.5468, lng: 77.1932 },
+      { name: 'Dhaula Kuan', lat: 28.5918, lng: 77.1618 },
+      { name: 'Punjabi Bagh', lat: 28.6695, lng: 77.1392 },
+      { name: 'Peeragarhi', lat: 28.6793, lng: 77.0991 }
+    ]}
+  };
+
+  var STOP_DIR = {};
+  Object.keys(ROUTES).forEach(function(k) {
+    ROUTES[k].stops.forEach(function(s) {
+      if (!STOP_DIR[s.name]) STOP_DIR[s.name] = { name: s.name, lat: s.lat, lng: s.lng, routes: [k] };
+      else if (STOP_DIR[s.name].routes.indexOf(k) === -1) STOP_DIR[s.name].routes.push(k);
+    });
+  });
+
+  // Built-in Vector Delhi Map Geometry (Instant 0ms Fallback)
+  var YAMUNA = [[28.76,77.22],[28.71,77.235],[28.66,77.255],[28.61,77.265],[28.55,77.295],[28.51,77.32],[28.51,77.334],[28.55,77.31],[28.61,77.278],[28.66,77.267],[28.71,77.248],[28.76,77.234]];
+  var ROADS = [
+    [[28.688,76.96],[28.683,77.04],[28.682,77.068],[28.679,77.10],[28.669,77.14],[28.662,77.228]],
+    [[28.609,76.98],[28.625,77.065],[28.649,77.122],[28.658,77.143],[28.644,77.189]],
+    [[28.679,77.099],[28.708,77.125],[28.739,77.161],[28.712,77.216],[28.667,77.228],[28.589,77.255],[28.549,77.252],[28.547,77.193],[28.592,77.162],[28.628,77.081],[28.679,77.099]],
+    [[28.669,77.139],[28.649,77.122],[28.592,77.162],[28.567,77.210],[28.568,77.243],[28.628,77.241],[28.667,77.228],[28.707,77.175],[28.669,77.139]],
+    [[28.645,77.043],[28.654,77.056],[28.682,77.065]]
+  ];
+  var METRO = [
+    { c: '#22c55e', p: [[28.686,76.968],[28.683,77.039],[28.682,77.065],[28.679,77.099],[28.673,77.170]] },
+    { c: '#3b82f6', p: [[28.552,77.058],[28.628,77.081],[28.649,77.122],[28.633,77.220],[28.647,77.316]] },
+    { c: '#eab308', p: [[28.726,77.163],[28.667,77.228],[28.633,77.220],[28.567,77.210],[28.524,77.185]] }
+  ];
+  var LABELS = [
+    { n:'Nilothi',lat:28.654,lng:77.056 }, { n:'Nangloi',lat:28.683,lng:77.065 },
+    { n:'Peeragarhi',lat:28.679,lng:77.099 }, { n:'Punjabi Bagh',lat:28.669,lng:77.139 },
+    { n:'Janakpuri',lat:28.628,lng:77.081 }, { n:'Dwarka',lat:28.585,lng:77.058 },
+    { n:'Rohini',lat:28.712,lng:77.115 }, { n:'Connaught Place',lat:28.633,lng:77.220 },
+    { n:'Kashmere Gate',lat:28.668,lng:77.228 }, { n:'AIIMS',lat:28.567,lng:77.210 },
+    { n:'Nehru Place',lat:28.549,lng:77.252 }, { n:'Anand Vihar',lat:28.647,lng:77.316 },
+    { n:'IGI Airport',lat:28.556,lng:77.087 }
+  ];
+  var ZONE_VIEWS = {
+    ALL:{ lat:28.6625,lng:77.0558,z:13.2 }, West:{ lat:28.665,lng:77.068,z:13.0 },
+    Central:{ lat:28.630,lng:77.210,z:12.4 }, South:{ lat:28.555,lng:77.200,z:12.4 },
+    North:{ lat:28.705,lng:77.170,z:12.4 }, East:{ lat:28.635,lng:77.285,z:12.5 },
+    'AC EV':{ lat:28.635,lng:77.160,z:11.6 }, Airport:{ lat:28.565,lng:77.120,z:12.2 }
+  };
+
+  // OLED Dark JSON style for Real Google Maps
+  var GMAP_DARK_STYLE = [
+    { elementType: 'geometry', stylers: [{ color: '#0c111a' }] },
+    { elementType: 'labels.text.stroke', stylers: [{ color: '#070b10' }] },
+    { elementType: 'labels.text.fill', stylers: [{ color: '#64748b' }] },
+    { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#1a2333' }] },
+    { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#273549' }] },
+    { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0b2239' }] },
+    { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+    { featureType: 'transit.station', elementType: 'labels.text.fill', stylers: [{ color: '#38bdf8' }] }
+  ];
+
+  // =========================================================================
+  // 3. GEO & MATH HELPERS
+  // =========================================================================
+  function haversine(a1, o1, a2, o2) {
+    var R = 6371000, dA = (a2 - a1) * Math.PI / 180, dO = (o2 - o1) * Math.PI / 180;
+    var a = Math.sin(dA/2)*Math.sin(dA/2) + Math.cos(a1*Math.PI/180)*Math.cos(a2*Math.PI/180)*Math.sin(dO/2)*Math.sin(dO/2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+  function bearing(a1, o1, a2, o2) {
+    var r = function(d){ return d * Math.PI / 180; };
+    var y = Math.sin(r(o2 - o1)) * Math.cos(r(a2));
+    var x = Math.cos(r(a1)) * Math.sin(r(a2)) - Math.sin(r(a1)) * Math.cos(r(a2)) * Math.cos(r(o2 - o1));
+    return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+  }
+  function toWorld(lat, lng, z) {
+    var s = 256 * Math.pow(2, z);
+    var sinL = Math.sin(lat * Math.PI / 180);
+    return { x: ((lng + 180) / 360) * s, y: (0.5 - Math.log((1 + sinL) / (1 - sinL)) / (4 * Math.PI)) * s };
+  }
+  function rRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+    ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+    ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+    ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath();
+  }
+
+  // =========================================================================
+  // 4. APPLICATION STATE & 48 LIVE BUSES
+  // =========================================================================
+  var state = {
+    camLat: 28.6625, camLng: 77.0558, zoom: 13.2,
+    tLat: 28.6625, tLng: 77.0558, tZoom: 13.2,
+    userLoc: { lat: 28.6625, lng: 77.0558 },
+    mapStyle: 'Dark 3D', // Dark 3D | Street | 3D Sat
+    tilt3d: true,
+    zone: 'ALL',
+    query: '',
+    tab: 'live', // live | plan | alarms
+    sheet: 'half', // peek | half | full
+    selectedBusId: null,
+    lvOpen: false,
+    lvCam: 'driver', // STRICTLY 'driver' | 'back'
+    gmapsKey: sGet('dt_gmaps_key', DEFAULT_GMAPS_KEY),
+    gmapsReady: false,
+    gmapsFailed: false,
+    svHasPano: false,
+    otdUrl: sGet('dt_otd_url', ''),
+    alarms: [],
+    planFrom: 'Nilothi Village',
+    planTo: 'Connaught Place',
+    buses: [],
+    hits: []
+  };
+
+  function spawnBuses() {
+    var list = [], n = 1, crowds = ['Low', 'Moderate', 'High'];
+    Object.keys(ROUTES).forEach(function(k, rIdx) {
+      var r = ROUTES[k], fm = FLEET[r.fleet];
+      for (var i = 0; i < 3; i++) {
+        var dir = r.loop ? 1 : (i % 2 === 0 ? 1 : -1);
+        var stops = dir === 1 ? r.stops : r.stops.slice().reverse();
+        var seg = Math.floor((i / 3) * (stops.length - 1));
+        var prog = (i * 0.31 + rIdx * 0.07) % 0.8;
+        var a = stops[seg], b = stops[seg + 1];
+        var spd = 20 + ((n * 7) % 24);
+        list.push({
+          id: 'b_' + n,
+          reg: fm.prefix + String(1400 + ((n * 389) % 8400)),
+          routeId: r.id, zone: r.zone, fleet: r.fleet,
+          color: fm.color, dark: fm.dark, light: fm.light,
+          crowd: crowds[n % 3],
+          dir: dir, stops: stops, seg: seg, prog: prog,
+          lat: a.lat + (b.lat - a.lat) * prog,
+          lng: a.lng + (b.lng - a.lng) * prog,
+          hdg: bearing(a.lat, a.lng, b.lat, b.lng),
+          cruise: spd, speed: spd, status: 'MOVING', pause: 0,
+          turnAngle: 0
+        });
+        n++;
+      }
+    });
+    state.buses = list;
+  }
+
+  function busEta(bus, stopName) {
+    var idx = -1;
+    for (var i = bus.seg + 1; i < bus.stops.length; i++) {
+      if (bus.stops[i].name === stopName) { idx = i; break; }
+    }
+    if (idx === -1) return null;
+    var m = haversine(bus.lat, bus.lng, bus.stops[bus.seg + 1].lat, bus.stops[bus.seg + 1].lng);
+    for (var j = bus.seg + 1; j < idx; j++) m += haversine(bus.stops[j].lat, bus.stops[j].lng, bus.stops[j+1].lat, bus.stops[j+1].lng);
+    return { min: Math.max(1, Math.round(m / (Math.max(bus.cruise, 20) / 3.6) / 60)), m: Math.round(m) };
+  }
+
+  function filteredBuses() {
+    var q = state.query.trim().toLowerCase();
+    return state.buses.filter(function(b) {
+      if (state.selectedBusId === b.id) return true;
+      if (state.zone === 'AC EV') {
+        if (b.fleet !== 'DTC EV Blue') return false;
+      } else if (state.zone !== 'ALL' && b.zone !== state.zone) {
+        return false;
+      }
+      if (q && b.routeId.toLowerCase().indexOf(q) === -1 && !b.stops.some(function(s){ return s.name.toLowerCase().indexOf(q) !== -1; })) return false;
+      return true;
+    });
+  }
+
+  // =========================================================================
+  // 5. GOOGLE MAPS & STREET VIEW LOADER (WITH 6s TIMEOUT & AUTH FALLBACK)
+  // =========================================================================
+  var gmap = null, gUserMarker = null, gBusMarkers = {}, gRouteLines = [], gStopMarkers = [];
+  var gsvPano = null, gsvService = null, lastSvPos = null, lastSvPanoId = '', lastSvQueryMs = 0;
+  var gmapsTimeout = null;
+
+  function updateEnginePill(label, isLive) {
+    document.getElementById('engine-text').textContent = label;
+    document.getElementById('engine-dot').className = 'live-dot' + (isLive ? '' : ' amber');
+    var diag = document.getElementById('diag-badge');
+    if (diag) {
+      diag.textContent = label;
+      diag.className = 'tag ' + (isLive ? 'good' : 'warn');
+    }
+  }
+
+  function fallbackToOfflineMap(reason) {
+    if (gmapsTimeout) { clearTimeout(gmapsTimeout); gmapsTimeout = null; }
+    state.gmapsReady = false;
+    state.gmapsFailed = true;
+    state.svHasPano = false;
+    document.getElementById('gmap-host').classList.remove('active');
+    document.getElementById('sv-wrap').classList.remove('active');
+    updateEnginePill(reason || 'Offline Fallback', false);
+    updateSvPill();
+  }
+
+  window.gm_authFailure = function() {
+    fallbackToOfflineMap('Offline Fallback');
+    showToast('Google Maps auth restricted — using Offline Map');
+  };
+
+  function makeBusSvgIcon(routeId, color, hdg, isSel) {
+    var w = Math.max(46, routeId.length * 8 + 26), h = isSel ? 26 : 22;
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">' +
+      '<rect x="1.5" y="1.5" width="' + (w-3) + '" height="' + (h-3) + '" rx="' + ((h-3)/2) + '" fill="' + color + '" stroke="#ffffff" stroke-width="' + (isSel?2.2:1.4) + '"/>' +
+      '<text x="9" y="' + (h/2 + 4) + '" fill="#ffffff" font-family="sans-serif" font-size="11" font-weight="700">' + routeId + '</text>' +
+      '<g transform="translate(' + (w-10) + ',' + (h/2) + ') rotate(' + Math.round(hdg) + ')">' +
+      '<polygon points="0,-4 3.2,3.5 0,1.6 -3.2,3.5" fill="#ffffff"/></g></svg>';
+    return {
+      url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg),
+      scaledSize: new window.google.maps.Size(w, h),
+      anchor: new window.google.maps.Point(w/2, h/2)
+    };
+  }
+
+  window.__onGmapsReady = function() {
+    if (gmapsTimeout) { clearTimeout(gmapsTimeout); gmapsTimeout = null; }
+    if (state.gmapsFailed || !window.google || !window.google.maps) return;
+    try {
+      var host = document.getElementById('gmap-host');
+      gmap = new window.google.maps.Map(host, {
+        center: { lat: state.tLat, lng: state.tLng },
+        zoom: Math.round(state.tZoom),
+        tilt: state.tilt3d ? 45 : 0,
+        heading: 0,
+        mapTypeId: 'roadmap',
+        styles: GMAP_DARK_STYLE,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false,
+        zoomControl: false,
+        clickableIcons: false
+      });
+
+      gUserMarker = new window.google.maps.Marker({
+        position: state.userLoc,
+        map: gmap,
+        zIndex: 500,
+        icon: {
+          path: window.google.maps.SymbolPath.CIRCLE,
+          scale: 7, fillColor: '#3b82f6', fillOpacity: 1,
+          strokeColor: '#ffffff', strokeWeight: 2.5
+        }
+      });
+
+      // Initialize Google Street View Panorama & Service
+      gsvService = new window.google.maps.StreetViewService();
+      gsvPano = new window.google.maps.StreetViewPanorama(document.getElementById('sv-container'), {
+        position: state.userLoc,
+        pov: { heading: 0, pitch: -1 },
+        zoom: 1.15,
+        disableDefaultUI: true,
+        clickToGo: false,
+        scrollwheel: false,
+        showRoadLabels: false,
+        motionTracking: false
+      });
+
+      state.gmapsReady = true;
+      host.classList.add('active');
+      updateEnginePill('Google 3D Live', true);
+      syncGmapRoutes();
+      syncGmapBuses();
+    } catch (e) {
+      fallbackToOfflineMap('Offline Fallback');
+    }
+  };
+
+  function injectGoogleMaps(key) {
+    if (!key) { fallbackToOfflineMap('Offline Fallback'); return; }
+    state.gmapsFailed = false;
+    updateEnginePill('Connecting Google 3D...', false);
+    if (gmapsTimeout) clearTimeout(gmapsTimeout);
+    gmapsTimeout = setTimeout(function() {
+      if (!state.gmapsReady) fallbackToOfflineMap('Offline Fallback');
+    }, 6000);
+
+    if (window.google && window.google.maps && window.google.maps.Map) {
+      window.__onGmapsReady();
+      return;
+    }
+    var old = document.getElementById('gmaps-loader');
+    if (old) old.remove();
+    var sc = document.createElement('script');
+    sc.id = 'gmaps-loader';
+    sc.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&v=weekly&callback=__onGmapsReady';
+    sc.async = true;
+    sc.onerror = function() { fallbackToOfflineMap('Offline Fallback'); };
+    document.head.appendChild(sc);
+  }
+
+  function applyGmapStyle() {
+    if (!gmap) return;
+    if (state.mapStyle === 'Dark 3D') {
+      gmap.setMapTypeId('roadmap'); gmap.setOptions({ styles: GMAP_DARK_STYLE });
+    } else if (state.mapStyle === 'Street') {
+      gmap.setMapTypeId('roadmap'); gmap.setOptions({ styles: null });
+    } else {
+      gmap.setMapTypeId('hybrid'); gmap.setOptions({ styles: null });
+    }
+    gmap.setTilt(state.tilt3d ? 45 : 0);
+  }
+
+  function syncGmapRoutes() {
+    if (!gmap) return;
+    gRouteLines.forEach(function(l){ l.setMap(null); }); gRouteLines = [];
+    gStopMarkers.forEach(function(m){ m.setMap(null); }); gStopMarkers = [];
+    var selBus = state.buses.find(function(b){ return b.id === state.selectedBusId; });
+    var focId = selBus ? selBus.routeId : null;
+
+    Object.keys(ROUTES).forEach(function(k) {
+      var r = ROUTES[k], isFoc = focId === r.id, col = FLEET[r.fleet].color;
+      if (state.zone === 'AC EV' && r.fleet !== 'DTC EV Blue' && !isFoc) return;
+      if (state.zone !== 'ALL' && state.zone !== 'AC EV' && r.zone !== state.zone && !isFoc) return;
+      var line = new window.google.maps.Polyline({
+        path: r.stops.map(function(s){ return { lat: s.lat, lng: s.lng }; }),
+        strokeColor: col,
+        strokeOpacity: isFoc ? 0.95 : (focId ? 0.2 : 0.55),
+        strokeWeight: isFoc ? 4.5 : 2.2,
+        map: gmap
+      });
+      gRouteLines.push(line);
+
+      if (isFoc) {
+        r.stops.forEach(function(s) {
+          var sm = new window.google.maps.Marker({
+            position: { lat: s.lat, lng: s.lng },
+            map: gmap,
+            title: s.name,
+            icon: {
+              path: window.google.maps.SymbolPath.CIRCLE,
+              scale: 4.5, fillColor: '#070b10', fillOpacity: 1,
+              strokeColor: '#ffffff', strokeWeight: 2
+            }
+          });
+          gStopMarkers.push(sm);
+        });
+      }
+    });
+  }
+
+  function syncGmapBuses() {
+    if (!gmap) return;
+    var vis = {};
+    filteredBuses().forEach(function(b) { vis[b.id] = b; });
+    Object.keys(gBusMarkers).forEach(function(id) {
+      if (!vis[id]) { gBusMarkers[id].setMap(null); delete gBusMarkers[id]; }
+    });
+    Object.keys(vis).forEach(function(id) {
+      var b = vis[id], isSel = b.id === state.selectedBusId;
+      if (!gBusMarkers[id]) {
+        var m = new window.google.maps.Marker({
+          position: { lat: b.lat, lng: b.lng },
+          map: gmap,
+          zIndex: isSel ? 900 : 300,
+          icon: makeBusSvgIcon(b.routeId, b.color, b.hdg, isSel)
+        });
+        m.addListener('click', function(){ selectBus(b.id); });
+        gBusMarkers[id] = m;
+      } else {
+        gBusMarkers[id].setPosition({ lat: b.lat, lng: b.lng });
+        gBusMarkers[id].setZIndex(isSel ? 900 : 300);
+      }
+    });
+  }
+
+  function updateSvPill() {
+    var hasSv = state.gmapsReady && state.svHasPano;
+    document.getElementById('sv-label').textContent = hasSv ? 'Google Street View' : 'Delhi Road Sim';
+    document.getElementById('sv-dot').className = 'live-dot' + (hasSv ? '' : ' amber');
+    document.getElementById('sv-wrap').classList.toggle('active', hasSv);
+  }
+
+  function syncStreetView(bus, nowMs) {
+    if (!state.gmapsReady || !gsvPano || !gsvService) return;
+    gsvPano.setPov({ heading: bus.hdg, pitch: state.lvCam === 'driver' ? -1 : -4 });
+    gsvPano.setZoom(state.lvCam === 'driver' ? 1.15 : 0.85);
+
+    var moved = !lastSvPos || haversine(lastSvPos.lat, lastSvPos.lng, bus.lat, bus.lng) >= 35;
+    if (moved && (nowMs - lastSvQueryMs > 2800)) {
+      lastSvQueryMs = nowMs;
+      lastSvPos = { lat: bus.lat, lng: bus.lng };
+      gsvService.getPanorama({
+        location: { lat: bus.lat, lng: bus.lng },
+        radius: 120,
+        source: window.google.maps.StreetViewSource.OUTDOOR,
+        preference: window.google.maps.StreetViewPreference.NEAREST
+      }, function(data, status) {
+        if (status === 'OK' && data && data.location && gsvPano) {
+          if (data.location.pano !== lastSvPanoId) {
+            lastSvPanoId = data.location.pano;
+            gsvPano.setPano(data.location.pano);
+            svGlideScale = 1.0;
+          }
+          if (!state.svHasPano) { state.svHasPano = true; updateSvPill(); }
+        } else {
+          if (state.svHasPano) { state.svHasPano = false; updateSvPill(); }
+        }
+      });
+    }
+  }
+
+  // =========================================================================
+  // 6. INSTANT-BOOT CANVAS FALLBACK MAP (0ms)
+  // =========================================================================
+  var mapC = document.getElementById('map-canvas'), mapCtx = mapC.getContext('2d');
+  var bgC = document.getElementById('street-bg-canvas'), bgCtx = bgC.getContext('2d');
+  var fgC = document.getElementById('bus-fg-canvas'), fgCtx = fgC.getContext('2d');
+
+  function resizeAll() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = window.innerWidth, h = window.innerHeight;
+    [mapC, bgC, fgC].forEach(function(c) {
+      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+      c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    });
+  }
+
+  function toScreen(lat, lng, w, h) {
+    var c = toWorld(state.camLat, state.camLng, state.zoom);
+    var p = toWorld(lat, lng, state.zoom);
+    return { x: w / 2 + (p.x - c.x), y: h / 2 + (p.y - c.y) };
+  }
+
+  function renderCanvasMap(elapsed) {
+    var w = window.innerWidth, h = window.innerHeight, ctx = mapCtx;
+    state.camLat += (state.tLat - state.camLat) * 0.14;
+    state.camLng += (state.tLng - state.camLng) * 0.14;
+    state.zoom += (state.tZoom - state.zoom) * 0.14;
+
+    ctx.fillStyle = state.mapStyle === 'Street' ? '#0f172a' : '#070b10';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = 'rgba(14, 58, 108, 0.45)';
+    ctx.beginPath();
+    YAMUNA.forEach(function(pt, i){ var s = toScreen(pt[0], pt[1], w, h); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); });
+    ctx.closePath(); ctx.fill();
+
+    ctx.strokeStyle = 'rgba(148,163,184,0.18)'; ctx.lineWidth = Math.max(2, (state.zoom - 10) * 1.1);
+    ROADS.forEach(function(r){ ctx.beginPath(); r.forEach(function(pt, i){ var s = toScreen(pt[0], pt[1], w, h); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); }); ctx.stroke(); });
+
+    ctx.save(); ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5;
+    METRO.forEach(function(m){ ctx.strokeStyle = m.c + '44'; ctx.beginPath(); m.p.forEach(function(pt, i){ var s = toScreen(pt[0], pt[1], w, h); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); }); ctx.stroke(); });
+    ctx.restore();
+
+    ctx.font = '600 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(148,163,184,0.52)';
+    LABELS.forEach(function(l){ var s = toScreen(l.lat, l.lng, w, h); if (s.x>-40 && s.x<w+40 && s.y>-20 && s.y<h+20) ctx.fillText(l.n.toUpperCase(), s.x, s.y); });
+
+    var selBus = state.buses.find(function(b){ return b.id === state.selectedBusId; });
+    var focId = selBus ? selBus.routeId : null;
+    Object.keys(ROUTES).forEach(function(k) {
+      var r = ROUTES[k], isFoc = focId === r.id, col = FLEET[r.fleet].color;
+      if (state.zone === 'AC EV' && r.fleet !== 'DTC EV Blue' && !isFoc) return;
+      if (state.zone !== 'ALL' && state.zone !== 'AC EV' && r.zone !== state.zone && !isFoc) return;
+      ctx.beginPath();
+      r.stops.forEach(function(s, i){ var sp = toScreen(s.lat, s.lng, w, h); i ? ctx.lineTo(sp.x, sp.y) : ctx.moveTo(sp.x, sp.y); });
+      if (isFoc) {
+        ctx.strokeStyle = col + '40'; ctx.lineWidth = 9; ctx.stroke();
+        ctx.strokeStyle = col; ctx.lineWidth = 3.2; ctx.stroke();
+        r.stops.forEach(function(s) {
+          var sp = toScreen(s.lat, s.lng, w, h);
+          ctx.fillStyle = '#070b10'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(sp.x, sp.y, 4, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+        });
+      } else {
+        ctx.strokeStyle = col + (focId ? '28' : '66'); ctx.lineWidth = 2; ctx.stroke();
+      }
+    });
+
+    // User location dot
+    var u = toScreen(state.userLoc.lat, state.userLoc.lng, w, h);
+    var pr = 9 + ((elapsed * 14) % 16);
+    ctx.fillStyle = 'rgba(59,130,246,' + Math.max(0, 0.5 - ((elapsed * 14) % 16) / 30).toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(u.x, u.y, pr, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#3b82f6'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(u.x, u.y, 5, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+
+    // Live Bus Pills
+    state.hits = [];
+    ctx.font = '700 11px sans-serif'; ctx.textBaseline = 'middle';
+    filteredBuses().forEach(function(b) {
+      var sp = toScreen(b.lat, b.lng, w, h);
+      if (sp.x < -50 || sp.x > w+50 || sp.y < -30 || sp.y > h+30) return;
+      var isSel = b.id === state.selectedBusId;
+      var pw = Math.max(44, ctx.measureText(b.routeId).width + 24), ph = isSel ? 24 : 21;
+      var bx = sp.x - pw/2, by = sp.y - ph/2;
+      if (isSel) { ctx.fillStyle = 'rgba(255,255,255,0.28)'; rRect(ctx, bx-3, by-3, pw+6, ph+6, 14); ctx.fill(); }
+      ctx.fillStyle = b.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = isSel ? 2 : 1.3;
+      rRect(ctx, bx, by, pw, ph, ph/2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(b.routeId, bx + 8, sp.y + 0.5);
+      ctx.save(); ctx.translate(bx + pw - 9, sp.y); ctx.rotate(b.hdg * Math.PI / 180);
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0,-4); ctx.lineTo(3,3.5); ctx.lineTo(0,1.8); ctx.lineTo(-3,3.5); ctx.closePath(); ctx.fill(); ctx.restore();
+      state.hits.push({ id: b.id, x: bx-4, y: by-4, w: pw+8, h: ph+8 });
+    });
+  }
+
+  // Canvas Map Touch & Mouse Pan/Zoom
+  var drag = { on: false, mv: 0, lx: 0, ly: 0, pd: 0 };
+  function panCanvas(dx, dy) {
+    var s = 256 * Math.pow(2, state.zoom), c = toWorld(state.tLat, state.tLng, state.zoom);
+    var nx = c.x - dx, ny = c.y - dy;
+    state.tLng = (nx / s) * 360 - 180;
+    var n = Math.PI - 2 * Math.PI * (ny / s);
+    state.tLat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+    state.camLat = state.tLat; state.camLng = state.tLng;
+  }
+  function tapCanvas(x, y) {
+    for (var i = state.hits.length - 1; i >= 0; i--) {
+      var hb = state.hits[i];
+      if (x >= hb.x && x <= hb.x + hb.w && y >= hb.y && y <= hb.y + hb.h) { selectBus(hb.id); return; }
+    }
+  }
+  mapC.addEventListener('mousedown', function(e){ drag.on=true; drag.mv=0; drag.lx=e.clientX; drag.ly=e.clientY; });
+  window.addEventListener('mousemove', function(e){ if (!drag.on || state.lvOpen || state.gmapsReady) return; var dx=e.clientX-drag.lx, dy=e.clientY-drag.ly; drag.mv+=Math.hypot(dx,dy); drag.lx=e.clientX; drag.ly=e.clientY; panCanvas(dx,dy); });
+  window.addEventListener('mouseup', function(e){ if (drag.on && drag.mv < 6 && !state.gmapsReady) tapCanvas(e.clientX, e.clientY); drag.on=false; });
+  mapC.addEventListener('wheel', function(e){ e.preventDefault(); state.tZoom = Math.max(10.5, Math.min(16.5, state.tZoom - e.deltaY * 0.0015)); }, { passive: false });
+  mapC.addEventListener('touchstart', function(e){
+    if (e.touches.length === 1) { drag.on=true; drag.mv=0; drag.lx=e.touches[0].clientX; drag.ly=e.touches[0].clientY; }
+    else if (e.touches.length === 2) { drag.on=false; drag.pd=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); }
+  }, { passive: true });
+  mapC.addEventListener('touchmove', function(e){
+    if (state.lvOpen || state.gmapsReady) return;
+    if (e.touches.length === 1 && drag.on) { var dx=e.touches[0].clientX-drag.lx, dy=e.touches[0].clientY-drag.ly; drag.mv+=Math.hypot(dx,dy); drag.lx=e.touches[0].clientX; drag.ly=e.touches[0].clientY; panCanvas(dx,dy); }
+    else if (e.touches.length === 2) { var d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); state.tZoom=Math.max(10.5,Math.min(16.5,state.tZoom+(d-drag.pd)*0.008)); drag.pd=d; }
+  }, { passive: true });
+  mapC.addEventListener('touchend', function(e){ if (drag.on && drag.mv < 8 && !state.gmapsReady && e.changedTouches.length) tapCanvas(e.changedTouches[0].clientX, e.changedTouches[0].clientY); drag.on=false; }, { passive: true });
+
+  // =========================================================================
+  // 7. LIVE OUTSIDE VIEW: DELHI ROAD SIM BACKGROUND + DRIVER / BACK FOREGROUND
+  // =========================================================================
+  var roadScroll = 0, metroX = -240, svGlideScale = 1.0;
+
+  function renderStreetFallback(bus, dt) {
+    var w = window.innerWidth, h = window.innerHeight, ctx = bgCtx;
+    if (state.gmapsReady && state.svHasPano) {
+      // Smooth forward-glide zoom on real Google Street View between pano updates
+      var svEl = document.getElementById('sv-container');
+      if (bus.status === 'MOVING') svGlideScale = Math.min(1.07, svGlideScale + (bus.speed / 3600) * dt * 2.2);
+      svEl.style.transform = 'scale(' + svGlideScale.toFixed(4) + ')';
+      return;
+    }
+
+    var horizon = h * 0.44, vpX = w * 0.5, spdMs = bus.speed / 3.6;
+    roadScroll = (roadScroll + spdMs * dt * 2.8) % 1000;
+    metroX += dt * 78; if (metroX > w + 280) metroX = -280;
+
+    // Sky
+    var sky = ctx.createLinearGradient(0, 0, 0, horizon);
+    sky.addColorStop(0, '#04070e'); sky.addColorStop(1, '#10213b');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, horizon);
+
+    // Delhi Metro Viaduct & Gliding Train
+    var vy = horizon - 26;
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(0, vy, w, 9);
+    for (var px = 26; px < w; px += 92) ctx.fillRect(px, vy + 9, 11, 20);
+    ctx.fillStyle = '#e2e8f0'; rRect(ctx, metroX, vy - 13, 175, 13, 4); ctx.fill();
+    ctx.fillStyle = '#0ea5e9'; ctx.fillRect(metroX + 4, vy - 7, 167, 3);
+
+    // Ground & Multi-lane Asphalt
+    ctx.fillStyle = '#080c14'; ctx.fillRect(0, horizon, w, h - horizon);
+    ctx.fillStyle = '#181e29';
+    ctx.beginPath();
+    ctx.moveTo(vpX - w*0.075, horizon); ctx.lineTo(vpX + w*0.075, horizon);
+    ctx.lineTo(w*1.18, h); ctx.lineTo(-w*0.18, h); ctx.closePath(); ctx.fill();
+
+    // Dashed Lanes
+    ctx.strokeStyle = 'rgba(248,250,252,0.75)';
+    for (var i = 0; i < 12; i++) {
+      var z1 = ((i * 84 + roadScroll * 8.5) % 1000) / 1000, z2 = Math.min(1, z1 + 0.045);
+      var y1 = horizon + z1*z1*(h - horizon), y2 = horizon + z2*z2*(h - horizon);
+      ctx.lineWidth = Math.max(1.5, z1 * 5.2);
+      [-0.2, 0.2].forEach(function(off) {
+        var x1 = vpX + off * w * (0.14 + z1*z1*1.08), x2 = vpX + off * w * (0.14 + z2*z2*1.08);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      });
+    }
+
+    // Overhead PWD Green Highway Signboard
+    var nextStop = bus.stops[bus.seg + 1];
+    var gz = ((roadScroll * 3.2) % 1000) / 1000;
+    if (gz > 0.12 && gz < 0.72) {
+      var gy = horizon + gz*gz*(h - horizon), gs = 0.25 + gz*gz*1.15;
+      var gw = w * (0.19 + gz*gz*0.85), gh = 54 * gs;
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = Math.max(2, 4 * gs);
+      ctx.beginPath(); ctx.moveTo(vpX - gw/2, gy); ctx.lineTo(vpX - gw/2, gy - gh); ctx.lineTo(vpX + gw/2, gy - gh); ctx.lineTo(vpX + gw/2, gy); ctx.stroke();
+      ctx.fillStyle = '#15803d'; rRect(ctx, vpX - gw*0.36, gy - gh - 14*gs, gw*0.72, 22*gs, 3); ctx.fill();
+      if (gs > 0.42) {
+        ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.max(8, Math.round(10*gs)) + 'px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(nextStop.name.toUpperCase().slice(0, 18), vpX, gy - gh - 1*gs);
+      }
+    }
+
+    // Roadside Buildings & Street Lamps
+    for (var bi = 0; bi < 7; bi++) {
+      var bz = ((bi * 142 + roadScroll * 6.8) % 1000) / 1000;
+      var by = horizon + bz*bz*(h - horizon), sc = 0.16 + bz*bz*1.35;
+      [-1, 1].forEach(function(side) {
+        var bx = vpX + side * (w*0.11 + bz*bz*w*0.68), bw = 54*sc, bh = (88 + (bi*31)%55)*sc;
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(side < 0 ? bx - bw : bx, by - bh, bw, bh);
+        if (sc > 0.32) {
+          ctx.fillStyle = 'rgba(253,224,71,0.30)';
+          for (var wy = 10*sc; wy < bh - 12*sc; wy += 16*sc) ctx.fillRect((side<0?bx-bw:bx)+8*sc, by-bh+wy, bw-16*sc, 5*sc);
+        }
+        var lx = vpX + side * (w*0.08 + bz*bz*w*0.54), lh = 70*sc;
+        ctx.strokeStyle = '#64748b'; ctx.lineWidth = Math.max(1, 2*sc);
+        ctx.beginPath(); ctx.moveTo(lx, by); ctx.lineTo(lx, by - lh); ctx.stroke();
+      });
+    }
+
+    // Auto-Rickshaw in Adjacent Lane
+    var az = ((roadScroll * 4.5 + 420) % 1000) / 1000;
+    if (az > 0.15 && az < 0.85) {
+      var ay = horizon + az*az*(h - horizon), asc = 0.25 + az*az*1.1;
+      var ax = vpX + w * (0.04 + az*az*0.26);
+      ctx.fillStyle = '#15803d'; rRect(ctx, ax - 14*asc, ay - 22*asc, 28*asc, 22*asc, 4*asc); ctx.fill();
+      ctx.fillStyle = '#facc15'; ctx.fillRect(ax - 13*asc, ay - 22*asc, 26*asc, 8*asc);
+    }
+
+    // Approaching DTC Bus Stop Shelter
+    var distM = haversine(bus.lat, bus.lng, nextStop.lat, nextStop.lng);
+    if (bus.status === 'BOARDING' || distM < 300) {
+      var sz = bus.status === 'BOARDING' ? 0.82 : Math.max(0.14, 1 - distM / 300);
+      var sy = horizon + sz*sz*(h - horizon), ss = 0.25 + sz*sz*1.15;
+      var sx = vpX - (w*0.08 + sz*sz*w*0.44), sw = 92*ss, sh = 48*ss;
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(sx - sw, sy - sh, sw, sh);
+      ctx.fillStyle = '#2563eb'; ctx.fillRect(sx - sw, sy - sh, sw, 11*ss);
+      if (ss > 0.45) {
+        ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.max(8, Math.round(9*ss)) + 'px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(nextStop.name.toUpperCase().slice(0, 16), sx - sw/2, sy - sh + 25*ss);
+      }
+    }
+  }
+
+  function renderBusForeground(bus, dt, elapsed) {
+    var w = window.innerWidth, h = window.innerHeight, ctx = fgCtx;
+    ctx.clearRect(0, 0, w, h);
+
+    var nextStop = bus.stops[bus.seg + 1];
+    var spdMs = bus.speed / 3.6;
+    var bounce = spdMs > 0.6 ? Math.sin(elapsed * 14) * 1.8 : 0;
+
+    if (state.lvCam === 'driver') {
+      // =====================================================================
+      // MODE 1: REALISTIC INDIAN RIGHT-HAND DRIVE DTC COCKPIT
+      // (Center ~75% of windshield is 100% transparent for Real Street View)
+      // =====================================================================
+      var dashY = h * 0.69 + bounce;
+
+      // Top Tinted Sun Visor Band + Subtle Glass Glare
+      var visor = ctx.createLinearGradient(0, 0, 0, h * 0.14);
+      visor.addColorStop(0, 'rgba(7, 11, 16, 0.90)');
+      visor.addColorStop(0.65, 'rgba(7, 11, 16, 0.44)');
+      visor.addColorStop(1, 'rgba(7, 11, 16, 0)');
+      ctx.fillStyle = visor; ctx.fillRect(0, 0, w, h * 0.14);
+
+      // Angled Metallic A-Pillars + Yellow Safety Grab Handles
+      ctx.fillStyle = '#0d131d';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w*0.055, 0); ctx.lineTo(w*0.032, dashY+20); ctx.lineTo(0, dashY+20); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(w, 0); ctx.lineTo(w*0.945, 0); ctx.lineTo(w*0.968, dashY+20); ctx.lineTo(w, dashY+20); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(w*0.042, h*0.28); ctx.lineTo(w*0.032, h*0.48); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(w*0.958, h*0.28); ctx.lineTo(w*0.968, h*0.48); ctx.stroke();
+
+      // Overhead Interior Rear-View Mirror
+      ctx.fillStyle = '#0f172a'; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5;
+      rRect(ctx, w*0.5 - 52, h*0.095, 104, 22, 6); ctx.fill(); ctx.stroke();
+
+      // Top-Left Glowing Amber Interior LED Destination Strip
+      ctx.fillStyle = 'rgba(5, 8, 15, 0.92)';
+      rRect(ctx, w*0.07, h*0.105, Math.min(220, w*0.42), 20, 4); ctx.fill();
+      ctx.fillStyle = '#fbbf24'; ctx.font = '700 10px sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(bus.routeId + '  •  NEXT: ' + nextStop.name.toUpperCase().slice(0, 16), w*0.07 + 8, h*0.105 + 13);
+
+      // Exterior Left & Right Bus Wing Mirrors
+      [ [w*0.025, 1], [w*0.975, -1] ].forEach(function(pair) {
+        var mx = pair[0], dir = pair[1];
+        ctx.strokeStyle = '#334155'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(mx, h*0.42); ctx.lineTo(mx + dir*16, h*0.40); ctx.stroke();
+        ctx.fillStyle = '#111827'; rRect(ctx, dir > 0 ? mx + 10 : mx - 36, h*0.34, 26, 58, 6); ctx.fill();
+        ctx.fillStyle = '#1e293b'; rRect(ctx, dir > 0 ? mx + 13 : mx - 33, h*0.35, 20, 50, 4); ctx.fill();
+      });
+
+      // Resting Twin Windshield Wipers
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(w*0.22, dashY+4); ctx.lineTo(w*0.45, dashY-7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(w*0.56, dashY+4); ctx.lineTo(w*0.79, dashY-7); ctx.stroke();
+
+      // Sculpted Matte-Slate Dashboard Cowl
+      var dGrad = ctx.createLinearGradient(0, dashY - 12, 0, h);
+      dGrad.addColorStop(0, '#18212f'); dGrad.addColorStop(0.24, '#0c111a'); dGrad.addColorStop(1, '#05070c');
+      ctx.fillStyle = dGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, dashY + 12);
+      ctx.quadraticCurveTo(w * 0.5, dashY - 18, w, dashY + 12);
+      ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1.5; ctx.stroke();
+
+      // Right-Hand Drive Backlit Instrument Cluster
+      var clX = w > 520 ? w * 0.68 : w * 0.66, clY = dashY + 18;
+      ctx.fillStyle = '#05080f'; ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1.5;
+      rRect(ctx, clX - 76, clY - 6, 152, 54, 12); ctx.fill(); ctx.stroke();
+
+      // Battery / CNG Gauge Arc
+      var gaugeFrac = 0.78;
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(clX - 44, clY + 23, 17, Math.PI * 0.75, Math.PI * 2.25); ctx.stroke();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(clX - 44, clY + 23, 17, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * gaugeFrac)); ctx.stroke();
+      ctx.fillStyle = '#94a3b8'; ctx.font = '600 7px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(bus.fleet === 'DTC EV Blue' ? 'EV 78%' : 'CNG', clX - 44, clY + 26);
+
+      // Digital Speed + Gear + Door Status
+      ctx.fillStyle = '#34d399'; ctx.font = '700 20px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(Math.round(bus.speed), clX + 4, clY + 24);
+      ctx.fillStyle = '#94a3b8'; ctx.font = '600 8px sans-serif';
+      ctx.fillText('KM/H', clX + 4, clY + 36);
+
+      ctx.fillStyle = '#facc15'; ctx.font = '700 13px sans-serif';
+      ctx.fillText(bus.status === 'BOARDING' ? 'N' : 'D', clX + 52, clY + 20);
+      ctx.fillStyle = bus.status === 'BOARDING' ? '#ef4444' : '#34d399';
+      ctx.font = '700 7.5px sans-serif';
+      ctx.fillText(bus.status === 'BOARDING' ? 'OPEN' : 'CLOSED', clX + 52, clY + 34);
+
+      // Right-Side 3-Spoke Commercial Bus Steering Wheel
+      var swX = clX, swY = dashY + 90, swR = Math.min(76, w * 0.18);
+      ctx.save();
+      ctx.translate(swX, swY);
+      ctx.rotate(bus.turnAngle + (spdMs > 1 ? Math.sin(elapsed * 1.1) * 0.1 : 0));
+      ctx.strokeStyle = '#141923'; ctx.lineWidth = 15;
+      ctx.beginPath(); ctx.arc(0, 0, swR, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#2d3748'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, swR, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(-swR + 6, 0); ctx.lineTo(swR - 6, 0); ctx.moveTo(0, 0); ctx.lineTo(0, swR - 6); ctx.stroke();
+      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#cbd5e1'; ctx.font = '700 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('DTC', 0, 3);
+      ctx.restore();
+    } else {
+      // =====================================================================
+      // MODE 2: REALISTIC BACK VIEW OF LOW-FLOOR DELHI BUS ON STREET VIEW
+      // =====================================================================
+      var bw = Math.min(234, w * 0.54), bh = bw * 0.94;
+      var bx = (w - bw) / 2, by = h * 0.54 - bh * 0.48 + bounce;
+      var isBraking = bus.status !== 'MOVING' || bus.speed < bus.cruise * 0.7;
+      var blinkLeft = bus.status !== 'MOVING' && Math.floor(elapsed * 4) % 2 === 0;
+
+      // Grounded Contact Shadow + Red Brake Reflection Glow
+      ctx.fillStyle = 'rgba(0,0,0,0.62)';
+      ctx.beginPath(); ctx.ellipse(w/2, by + bh + 12, bw * 0.58, 14, 0, 0, Math.PI*2); ctx.fill();
+      if (isBraking) {
+        var rGlow = ctx.createRadialGradient(w/2, by + bh + 10, 8, w/2, by + bh + 14, bw * 0.62);
+        rGlow.addColorStop(0, 'rgba(239, 68, 68, 0.38)'); rGlow.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = rGlow;
+        ctx.beginPath(); ctx.ellipse(w/2, by + bh + 14, bw * 0.65, 22, 0, 0, Math.PI*2); ctx.fill();
+      }
+
+      // Twin Rear Rubber Tires with Treads
+      [bx + 12, bx + bw - 44].forEach(function(tx) {
+        ctx.fillStyle = '#090c12'; rRect(ctx, tx, by + bh - 16, 32, 28, 5); ctx.fill();
+        ctx.fillStyle = '#1f2937';
+        for (var tr = 0; tr < 3; tr++) {
+          var ty = by + bh - 12 + ((tr * 9 + elapsed * spdMs * 4.5) % 22);
+          ctx.fillRect(tx + 4, ty, 24, 2.5);
+        }
+      });
+
+      // Rooftop AC Pod
+      ctx.fillStyle = '#cbd5e1'; rRect(ctx, bx + bw*0.18, by - 14, bw*0.64, 16, 6); ctx.fill();
+      ctx.fillStyle = '#334155'; ctx.fillRect(bx + bw*0.24, by - 10, bw*0.52, 6);
+
+      // Metallic-Shaded Rear Body
+      var bodyG = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+      bodyG.addColorStop(0, bus.light); bodyG.addColorStop(0.22, bus.color);
+      bodyG.addColorStop(0.84, bus.dark); bodyG.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bodyG; rRect(ctx, bx, by, bw, bh, 16); ctx.fill();
+
+      // High-Mount Brake Light Strip
+      ctx.fillStyle = isBraking ? '#ff1e1e' : '#7f1d1d';
+      rRect(ctx, w/2 - 30, by + 5, 60, 5, 2.5); ctx.fill();
+
+      // White Livery Stripe & Panel Seams
+      ctx.fillStyle = 'rgba(248,250,252,0.9)'; ctx.fillRect(bx + 2, by + bh*0.54, bw - 4, 6);
+      ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = 1.2;
+      ctx.strokeRect(bx + 12, by + bh*0.60, bw - 24, bh*0.30);
+
+      // Tinted Rear Emergency Glass + Glowing Rear LED Route Board
+      var wx = bx + 14, wy = by + 18, ww = bw - 28, wh = bh * 0.32;
+      ctx.fillStyle = '#090e18'; rRect(ctx, wx, wy, ww, wh, 8); ctx.fill();
+      ctx.fillStyle = '#05080f'; rRect(ctx, w/2 - 36, wy + 7, 72, 22, 4); ctx.fill();
+      ctx.fillStyle = '#fbbf24'; ctx.font = '700 14px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(bus.routeId, w/2, wy + 22);
+
+      // Engine Vents
+      ctx.fillStyle = 'rgba(5, 8, 15, 0.65)';
+      for (var gr = 0; gr < 4; gr++) ctx.fillRect(bx + 26, by + bh*0.64 + gr*6, bw - 52, 3);
+
+      // Yellow Commercial Number Plate
+      ctx.fillStyle = '#facc15'; rRect(ctx, w/2 - 42, by + bh - 29, 84, 17, 3); ctx.fill();
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = '#05080f'; ctx.font = '700 9.5px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(bus.reg, w/2, by + bh - 18);
+
+      // Multi-Element LED Tail Lights & Blinking Left Turn Indicator
+      [bx + 12, bx + bw - 48].forEach(function(lx, idx) {
+        var ly = by + bh - 34;
+        ctx.fillStyle = '#111827'; rRect(ctx, lx, ly, 36, 16, 4); ctx.fill();
+        ctx.fillStyle = isBraking ? '#ff1e1e' : '#991b1b';
+        rRect(ctx, lx + 3, ly + 3, 20, 10, 2); ctx.fill();
+        var indOn = (idx === 0 && blinkLeft);
+        ctx.fillStyle = indOn ? '#f59e0b' : '#451a03';
+        rRect(ctx, lx + 25, ly + 3, 8, 10, 2); ctx.fill();
+      });
+    }
+
+    // Update Compact Bottom Telemetry Card
+    var eta = busEta(bus, nextStop.name);
+    document.getElementById('lv-route').textContent = bus.routeId;
+    document.getElementById('lv-route').style.background = bus.color;
+    document.getElementById('lv-fleet').textContent = bus.fleet;
+    document.getElementById('lv-stop').textContent = (bus.status === 'BOARDING' ? 'At: ' : 'Next: ') + nextStop.name;
+    document.getElementById('lv-speed').innerHTML = Math.round(bus.speed) + ' <span style="font-size:10px;font-weight:500;color:#94a3b8;">km/h</span>';
+    document.getElementById('lv-eta').textContent = bus.status === 'BOARDING' ? 'Boarding' : (eta ? eta.min + ' min • ' + (eta.m < 1000 ? eta.m + ' m' : (eta.m/1000).toFixed(1) + ' km') : 'Arriving');
+    var st = document.getElementById('lv-status');
+    st.textContent = bus.status;
+    st.className = 'status-pill ' + (bus.status === 'MOVING' ? 'st-moving' : 'st-stop');
+  }
+
+  // =========================================================================
+  // 8. WEB AUDIO ALARM CHIME + 3-TAB BOTTOM SHEET (LIVE / PLAN / ALARMS)
+  // =========================================================================
+  function playChime() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      var ctx = new AC(), now = ctx.currentTime;
+      [587.33, 880].forEach(function(freq, i) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(freq, now + i * 0.16);
+        g.gain.setValueAtTime(0.001, now + i * 0.16);
+        g.gain.exponentialRampToValueAtTime(0.16, now + i * 0.16 + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.35);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(now + i * 0.16); o.stop(now + i * 0.16 + 0.36);
+      });
+    } catch (e) {}
+  }
+
+  function renderSheet() {
+    var body = document.getElementById('sheet-body');
+    var list = filteredBuses();
+    document.getElementById('live-count').textContent = list.length;
+
+    if (state.tab === 'plan') {
+      renderPlanTab(body); return;
+    }
+    if (state.tab === 'alarms') {
+      renderAlarmsTab(body); return;
+    }
+
+    // LIVE TAB: Selected Bus Detail Card + Full All-Stops Timeline
+    if (state.selectedBusId) {
+      var bus = state.buses.find(function(b){ return b.id === state.selectedBusId; });
+      if (bus) {
+        var dest = bus.stops[bus.stops.length - 1].name;
+        var ns = bus.stops[bus.seg + 1], eta = busEta(bus, ns.name);
+        var catchTag = (eta && eta.min <= 4) ? '<span class="tag good">Easy Catch</span>' : '<span class="tag warn">Walk Fast</span>';
+        var html = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+          '<button id="btn-back-list" type="button" style="font-size:12px;color:#94a3b8;font-weight:600;">All Nearby Buses</button>' +
+          '<span class="tabular" style="font-size:11px;color:#94a3b8;">' + bus.reg + '</span></div>' +
+          '<div class="card">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+              '<div style="display:flex;align-items:center;gap:10px;min-width:0;">' +
+                '<span class="r-badge" style="background:' + bus.color + ';">' + bus.routeId + '</span>' +
+                '<div style="min-width:0;"><div style="font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Towards ' + dest + '</div>' +
+                '<div class="meta tabular">' + bus.fleet + ' • ' + Math.round(bus.speed) + ' km/h • Next: ' + ns.name + '</div></div>' +
+              '</div>' +
+              '<div class="tabular" style="font-weight:700;color:#34d399;flex-shrink:0;">' + (eta ? eta.min + ' min' : 'Now') + '</div>' +
+            '</div>' +
+            '<div class="tag-row">' + catchTag + '<span class="tag">Crowd: ' + bus.crowd + '</span><span class="tag pink">Pink Pass Free</span></div>' +
+            '<div class="act-grid">' +
+              '<button id="btn-det-driver" class="act-btn primary" type="button">Driver View</button>' +
+              '<button id="btn-det-back" class="act-btn" type="button">Back View</button>' +
+              '<button id="btn-det-alarm" class="act-btn" type="button">Set Alarm</button>' +
+              '<button id="btn-det-share" class="act-btn" type="button">Share Live ETA</button>' +
+            '</div>' +
+          '</div>' +
+          '<div style="font-size:10px;text-transform:uppercase;color:#64748b;margin:10px 4px 8px;">All Stops (' + bus.stops.length + ')</div><div>';
+
+        bus.stops.forEach(function(s, idx) {
+          var passed = idx <= bus.seg, isNext = idx === bus.seg + 1, isCurr = idx === bus.seg;
+          var sEta = !passed ? busEta(bus, s.name) : null;
+          html += '<div class="tl-item">' +
+            (idx < bus.stops.length - 1 ? '<div class="tl-line ' + (passed && !isCurr ? 'passed' : '') + '">' +
+              (isCurr ? '<div class="tl-bus" style="top:' + Math.round(bus.prog * 100) + '%;background:' + bus.color + ';"></div>' : '') +
+            '</div>' : '') +
+            '<div class="tl-dot ' + (isNext ? 'next' : (passed ? 'passed' : '')) + '"></div>' +
+            '<div style="display:flex;justify-content:space-between;gap:8px;">' +
+              '<span style="font-size:12px;color:' + (isNext ? '#fff' : (passed ? '#64748b' : '#cbd5e1')) + ';font-weight:' + (isNext ? '700' : '500') + ';">' + s.name + '</span>' +
+              '<span class="tabular" style="font-size:11px;color:' + (isNext ? '#34d399' : '#64748b') + ';">' + (sEta ? sEta.min + ' min' : 'Passed') + '</span>' +
+            '</div></div>';
+        });
+        html += '</div>';
+        body.innerHTML = html;
+
+        document.getElementById('btn-back-list').addEventListener('click', function(){ state.selectedBusId = null; syncGmapRoutes(); renderSheet(); });
+        document.getElementById('btn-det-driver').addEventListener('click', function(){ openLiveView('driver'); });
+        document.getElementById('btn-det-back').addEventListener('click', function(){ openLiveView('back'); });
+        document.getElementById('btn-det-alarm').addEventListener('click', function() {
+          state.alarms.push({ id: 'al_' + Date.now(), busId: bus.id, routeId: bus.routeId, stopName: ns.name, fired: false });
+          showToast('Alarm set for ' + ns.name + ' (2 min prior)');
+        });
+        document.getElementById('btn-det-share').addEventListener('click', function() {
+          sCopy('DilliTransit Live: Route ' + bus.routeId + ' (' + bus.reg + ') towards ' + dest + ' reaching ' + ns.name + ' in ' + (eta ? eta.min + ' min' : '1 min') + '.', 'Live ETA copied to clipboard');
+        });
+        return;
+      }
+    }
+
+    // LIVE TAB: Nearby Arrivals Sorted by Distance/ETA
+    var sorted = list.map(function(b){ return { b: b, d: haversine(state.userLoc.lat, state.userLoc.lng, b.lat, b.lng) }; })
+      .sort(function(a, b){ return a.d - b.d; }).slice(0, 18);
+
+    body.innerHTML = sorted.map(function(x) {
+      var b = x.b, dest = b.stops[b.stops.length - 1].name, ns = b.stops[b.seg + 1], eta = busEta(b, ns.name);
+      return '<button class="card bus-row" data-bid="' + b.id + '" type="button">' +
+        '<div style="display:flex;align-items:center;gap:10px;min-width:0;">' +
+          '<span class="r-badge" style="background:' + b.color + ';">' + b.routeId + '</span>' +
+          '<div style="min-width:0;"><div style="font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">To ' + dest + '</div>' +
+          '<div class="meta tabular">Next: ' + ns.name + ' • ' + b.fleet + '</div></div>' +
+        '</div>' +
+        '<div class="tabular" style="text-align:right;flex-shrink:0;">' +
+          '<div style="font-weight:700;color:#34d399;">' + (eta ? eta.min + ' min' : 'Now') + '</div>' +
+          '<div style="font-size:10px;color:#64748b;">' + Math.round(b.speed) + ' km/h</div>' +
+        '</div></button>';
+    }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;">No matching buses</div>';
+
+    body.querySelectorAll('[data-bid]').forEach(function(el) {
+      el.addEventListener('click', function(){ selectBus(el.getAttribute('data-bid')); });
+    });
+  }
+
+  function renderPlanTab(body) {
+    var names = Object.keys(STOP_DIR).sort();
+    var opts = function(sel) {
+      return names.map(function(n){ return '<option value="' + n + '"' + (n === sel ? ' selected' : '') + '>' + n + '</option>'; }).join('');
+    };
+    var direct = [];
+    Object.keys(ROUTES).forEach(function(k) {
+      var r = ROUTES[k], iA = -1, iB = -1;
+      r.stops.forEach(function(s, i){ if (s.name === state.planFrom) iA = i; if (s.name === state.planTo) iB = i; });
+      if (iA !== -1 && iB !== -1 && iA !== iB) {
+        var hops = Math.abs(iB - iA);
+        direct.push({ r: r, hops: hops, mins: Math.max(8, hops * 6), fare: hops <= 3 ? 10 : (hops <= 6 ? 15 : 25) });
+      }
+    });
+
+    var resHtml = '';
+    if (state.planFrom === state.planTo) {
+      resHtml = '<div class="card" style="color:#94a3b8;text-align:center;">Select two different stops</div>';
+    } else if (direct.length) {
+      resHtml = direct.map(function(d) {
+        return '<div class="card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+            '<div style="display:flex;align-items:center;gap:8px;"><span class="r-badge" style="background:' + FLEET[d.r.fleet].color + ';">' + d.r.id + '</span><span style="font-weight:700;color:#fff;">Direct Bus</span></div>' +
+            '<span class="tabular" style="font-weight:700;color:#34d399;">' + d.mins + ' min</span>' +
+          '</div>' +
+          '<div class="tag-row"><span class="tag">' + d.hops + ' stops</span><span class="tag">Fare Rs ' + d.fare + '</span><span class="tag pink">Pink Pass: Free</span></div>' +
+        '</div>';
+      }).join('');
+    } else {
+      var rA = STOP_DIR[state.planFrom].routes[0], rB = STOP_DIR[state.planTo].routes[0];
+      resHtml = '<div class="card">' +
+        '<div style="font-weight:700;color:#fff;margin-bottom:4px;">1-Transfer / Delhi Metro Interchange</div>' +
+        '<div class="meta">Take Route <b>' + rA + '</b> to nearest Metro/Hub interchange, then connect via Route <b>' + rB + '</b> or Delhi Metro.</div>' +
+        '<div class="tag-row"><span class="tag good">Est. 35-45 min</span><span class="tag">Bus Fare Rs 20</span><span class="tag pink">Pink Pass: Free</span></div>' +
+      '</div>';
+    }
+
+    body.innerHTML = '<div class="card">' +
+      '<label class="field-label">From Stop</label><select id="sel-from" class="sel-in">' + opts(state.planFrom) + '</select>' +
+      '<label class="field-label" style="margin-top:8px;">To Stop</label><select id="sel-to" class="sel-in">' + opts(state.planTo) + '</select>' +
+    '</div>' + resHtml;
+
+    document.getElementById('sel-from').addEventListener('change', function(e){ state.planFrom = e.target.value; renderSheet(); });
+    document.getElementById('sel-to').addEventListener('change', function(e){ state.planTo = e.target.value; renderSheet(); });
+  }
+
+  function renderAlarmsTab(body) {
+    var html = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+      '<span style="font-size:11px;color:#94a3b8;">Alerts 2 mins before arrival</span>' +
+      '<button id="btn-test-chime" class="act-btn" style="padding:5px 10px;font-size:11px;" type="button">Test Chime</button></div>';
+
+    if (!state.alarms.length) {
+      html += '<div class="card" style="text-align:center;color:#94a3b8;padding:18px;">No active stop alarms. Select any bus in Live tab and tap Set Alarm.</div>';
+    } else {
+      html += state.alarms.map(function(al) {
+        return '<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+          '<div><div style="font-weight:700;color:#fff;">Route ' + al.routeId + ' • ' + al.stopName + '</div>' +
+          '<div class="meta">' + (al.fired ? 'Triggered' : 'Watching live ETA...') + '</div></div>' +
+          '<button data-del-al="' + al.id + '" class="act-btn" style="padding:5px 10px;font-size:11px;" type="button">Remove</button></div>';
+      }).join('');
+    }
+    body.innerHTML = html;
+    document.getElementById('btn-test-chime').addEventListener('click', function(){ playChime(); showToast('Arrival alarm chime played'); });
+    body.querySelectorAll('[data-del-al]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var id = btn.getAttribute('data-del-al');
+        state.alarms = state.alarms.filter(function(a){ return a.id !== id; });
+        renderSheet();
+      });
+    });
+  }
+
+  // =========================================================================
+  // 9. ACTIONS & MAIN 60 FPS LOOP
+  // =========================================================================
+  function showToast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(window._tt);
+    window._tt = setTimeout(function(){ t.classList.remove('show'); }, 2300);
+  }
+  function setSheet(st) {
+    state.sheet = st;
+    var el = document.getElementById('sheet');
+    el.classList.remove('peek', 'half', 'full'); el.classList.add(st);
+  }
+  function selectBus(id) {
+    var b = state.buses.find(function(x){ return x.id === id; });
+    if (!b) return;
+    state.selectedBusId = b.id; state.tab = 'live';
+    document.querySelectorAll('.tab-btn').forEach(function(tb){ tb.classList.toggle('active', tb.getAttribute('data-tab') === 'live'); });
+    state.tLat = b.lat; state.tLng = b.lng; state.tZoom = Math.max(state.tZoom, 14.0);
+    if (gmap) { gmap.panTo({ lat: b.lat, lng: b.lng }); if (gmap.getZoom() < 14) gmap.setZoom(14); }
+    syncGmapRoutes(); syncGmapBuses();
+    setSheet('half'); renderSheet();
+  }
+  function setLiveCam(cam) {
+    state.lvCam = cam;
+    document.getElementById('btn-cam-driver').classList.toggle('active', cam === 'driver');
+    document.getElementById('btn-cam-back').classList.toggle('active', cam === 'back');
+  }
+  function openLiveView(cam) {
+    if (!state.selectedBusId) {
+      var b925 = state.buses.find(function(b){ return b.routeId === '925'; }) || state.buses[0];
+      if (b925) state.selectedBusId = b925.id;
+    }
+    if (cam) setLiveCam(cam);
+    state.lvOpen = true;
+    lastSvPos = null;
+    document.getElementById('live-view').classList.add('open');
+    resizeAll();
+    updateSvPill();
+  }
+
+  var lastT = performance.now(), uiAcc = 0, gmapSyncAcc = 0;
+  function tick(now) {
+    requestAnimationFrame(tick);
+    var dt = Math.min((now - lastT) / 1000, 0.1); lastT = now;
+    var elapsed = now / 1000;
+
+    state.buses.forEach(function(b) {
+      var a = b.stops[b.seg], next = b.stops[b.seg + 1];
+      var segM = Math.max(haversine(a.lat, a.lng, next.lat, next.lng), 100);
+      if (b.pause > 0) {
+        b.pause -= dt; b.speed = Math.max(0, b.speed - dt * 28); b.status = 'BOARDING';
+      } else {
+        var rem = (1 - b.prog) * segM;
+        b.status = rem < 55 ? 'STOPPING' : 'MOVING';
+        var tgt = rem < 55 ? Math.max(8, b.cruise * (rem / 55)) : b.cruise;
+        b.speed += (tgt - b.speed) * Math.min(1, dt * 3);
+        b.prog += ((b.speed / 3.6) * dt * 1.45) / segM;
+        if (b.prog >= 1) {
+          b.prog = 0; b.seg++; b.pause = 5.0;
+          if (b.seg >= b.stops.length - 1) {
+            if (ROUTES[b.routeId].loop) b.seg = 0;
+            else { b.dir *= -1; b.stops = b.stops.slice().reverse(); b.seg = 0; }
+          }
+        }
+        var ca = b.stops[b.seg], cb = b.stops[b.seg + 1];
+        var newHdg = bearing(ca.lat, ca.lng, cb.lat, cb.lng);
+        var diff = ((newHdg - b.hdg + 540) % 360) - 180;
+        b.turnAngle += (Math.max(-0.55, Math.min(0.55, diff * 0.04)) - b.turnAngle) * Math.min(1, dt * 4);
+        b.hdg = newHdg;
+        b.lat = ca.lat + (cb.lat - ca.lat) * b.prog;
+        b.lng = ca.lng + (cb.lng - ca.lng) * b.prog;
+      }
+    });
+
+    // Check active stop alarms
+    state.alarms.forEach(function(al) {
+      if (al.fired) return;
+      var b = state.buses.find(function(x){ return x.id === al.busId; });
+      if (!b) return;
+      var eta = busEta(b, al.stopName);
+      if (eta && eta.min <= 2) {
+        al.fired = true; playChime();
+        showToast('Route ' + al.routeId + ' reaching ' + al.stopName + ' in ' + eta.min + ' min');
+      }
+    });
+
+    if (state.lvOpen) {
+      var sel = state.buses.find(function(x){ return x.id === state.selectedBusId; });
+      if (sel) {
+        syncStreetView(sel, now);
+        renderStreetFallback(sel, dt);
+        renderBusForeground(sel, dt, elapsed);
+      }
+    } else if (!state.gmapsReady) {
+      renderCanvasMap(elapsed);
+    } else {
+      gmapSyncAcc += dt;
+      if (gmapSyncAcc > 0.25) { gmapSyncAcc = 0; syncGmapBuses(); }
+    }
+
+    uiAcc += dt;
+    if (uiAcc > 1.5 && !state.lvOpen && state.tab === 'live') { uiAcc = 0; renderSheet(); }
+  }
+
+  // =========================================================================
+  // 10. INIT & EVENT BINDINGS
+  // =========================================================================
+  spawnBuses();
+  resizeAll();
+  renderSheet();
+  injectGoogleMaps(state.gmapsKey);
+
+  document.getElementById('sheet-handle').addEventListener('click', function() {
+    var o = ['peek', 'half', 'full']; setSheet(o[(o.indexOf(state.sheet) + 1) % 3]);
+  });
+  document.querySelectorAll('.tab-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      state.tab = btn.getAttribute('data-tab');
+      document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-tab') === state.tab); });
+      renderSheet();
+    });
+  });
+  document.querySelectorAll('.zone-pill').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      state.zone = btn.getAttribute('data-zone');
+      document.querySelectorAll('.zone-pill').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-zone') === state.zone); });
+      var v = ZONE_VIEWS[state.zone];
+      if (v) {
+        state.tLat = v.lat; state.tLng = v.lng; state.tZoom = v.z;
+        if (gmap) { gmap.panTo({ lat: v.lat, lng: v.lng }); gmap.setZoom(Math.round(v.z)); }
+      }
+      syncGmapRoutes(); syncGmapBuses(); renderSheet();
+    });
+  });
+
+  document.getElementById('btn-map-style').addEventListener('click', function() {
+    var st = ['Dark 3D', 'Street', '3D Sat'];
+    state.mapStyle = st[(st.indexOf(state.mapStyle) + 1) % 3];
+    document.getElementById('btn-map-style').textContent = state.mapStyle;
+    applyGmapStyle();
+  });
+  document.getElementById('btn-map-tilt').addEventListener('click', function() {
+    state.tilt3d = !state.tilt3d;
+    document.getElementById('btn-map-tilt').classList.toggle('on', state.tilt3d);
+    if (gmap) gmap.setTilt(state.tilt3d ? 45 : 0);
+  });
+  document.getElementById('btn-zoom-in').addEventListener('click', function() {
+    state.tZoom = Math.min(17, state.tZoom + 1);
+    if (gmap) gmap.setZoom(Math.min(18, gmap.getZoom() + 1));
+  });
+  document.getElementById('btn-zoom-out').addEventListener('click', function() {
+    state.tZoom = Math.max(10.5, state.tZoom - 1);
+    if (gmap) gmap.setZoom(Math.max(10, gmap.getZoom() - 1));
+  });
+  document.getElementById('btn-gps').addEventListener('click', function() {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(function(pos) {
+        state.userLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        state.tLat = state.userLoc.lat; state.tLng = state.userLoc.lng; state.tZoom = 14.2;
+        if (gmap) { gmap.panTo(state.userLoc); gmap.setZoom(14); if (gUserMarker) gUserMarker.setPosition(state.userLoc); }
+        showToast('Centered on your GPS location');
+      }, function() {
+        state.tLat = 28.6625; state.tLng = 77.0558; state.tZoom = 13.6;
+        if (gmap) { gmap.panTo({ lat: 28.6625, lng: 77.0558 }); gmap.setZoom(14); }
+        showToast('Centered on Nilothi, Delhi');
+      }, { timeout: 4000 });
+    } else {
+      state.tLat = 28.6625; state.tLng = 77.0558; state.tZoom = 13.6;
+      if (gmap) { gmap.panTo({ lat: 28.6625, lng: 77.0558 }); gmap.setZoom(14); }
+    }
+  });
+
+  // Search
+  var sIn = document.getElementById('search-input'), sDrop = document.getElementById('search-dropdown'), sClr = document.getElementById('btn-clear-search');
+  sIn.addEventListener('input', function() {
+    state.query = sIn.value;
+    var q = sIn.value.trim().toLowerCase();
+    sClr.classList.toggle('show', q.length > 0);
+    syncGmapBuses(); renderSheet();
+    if (!q) { sDrop.classList.remove('show'); return; }
+    var mr = Object.keys(ROUTES).map(function(k){ return ROUTES[k]; }).filter(function(r){ return r.id.toLowerCase().indexOf(q) !== -1; });
+    var ms = Object.keys(STOP_DIR).map(function(k){ return STOP_DIR[k]; }).filter(function(s){ return s.name.toLowerCase().indexOf(q) !== -1; }).slice(0, 6);
+    var html = '';
+    mr.forEach(function(r){ html += '<button class="sr-row" data-r="' + r.id + '" type="button"><span class="r-badge" style="background:' + FLEET[r.fleet].color + ';">' + r.id + '</span><span style="flex:1;font-size:12px;color:#e2e8f0;">' + r.stops[0].name + ' - ' + r.stops[r.stops.length-1].name + '</span></button>'; });
+    ms.forEach(function(s){ html += '<button class="sr-row" data-s="' + s.name + '" type="button"><span style="font-size:12px;color:#fff;font-weight:600;">' + s.name + '</span><span style="font-size:10px;color:#94a3b8;">Routes ' + s.routes.join(', ') + '</span></button>'; });
+    sDrop.innerHTML = html || '<div style="padding:10px;text-align:center;color:#64748b;">No matches</div>';
+    sDrop.classList.add('show');
+    sDrop.querySelectorAll('[data-r]').forEach(function(el){ el.addEventListener('click', function(){ var b = state.buses.find(function(x){ return x.routeId === el.getAttribute('data-r'); }); if (b) selectBus(b.id); sDrop.classList.remove('show'); }); });
+    sDrop.querySelectorAll('[data-s]').forEach(function(el){ el.addEventListener('click', function(){ var st = STOP_DIR[el.getAttribute('data-s')]; if (st){ state.tLat=st.lat; state.tLng=st.lng; state.tZoom=14.4; if (gmap){ gmap.panTo({lat:st.lat,lng:st.lng}); gmap.setZoom(14); } } sDrop.classList.remove('show'); }); });
+  });
+  sClr.addEventListener('click', function(){ sIn.value=''; state.query=''; sClr.classList.remove('show'); sDrop.classList.remove('show'); syncGmapBuses(); renderSheet(); });
+
+  // Live View Controls
+  document.getElementById('btn-live-view').addEventListener('click', function(){ openLiveView(state.lvCam); });
+  document.getElementById('btn-close-lv').addEventListener('click', function(){ state.lvOpen = false; document.getElementById('live-view').classList.remove('open'); });
+  document.getElementById('btn-cam-driver').addEventListener('click', function(){ setLiveCam('driver'); });
+  document.getElementById('btn-cam-back').addEventListener('click', function(){ setLiveCam('back'); });
+  document.getElementById('btn-lv-next-bus').addEventListener('click', function() {
+    var idx = state.buses.findIndex(function(b){ return b.id === state.selectedBusId; });
+    var nextB = state.buses[(idx + 1) % state.buses.length];
+    state.selectedBusId = nextB.id; lastSvPos = null;
+    showToast('Switched to Route ' + nextB.routeId + ' (' + nextB.reg + ')');
+  });
+  document.getElementById('btn-lv-stops').addEventListener('click', function() {
+    state.lvOpen = false; document.getElementById('live-view').classList.remove('open');
+    state.tab = 'live'; setSheet('full'); renderSheet();
+  });
+
+  // Settings Modal
+  var sModal = document.getElementById('settings-modal');
+  function openSettings() {
+    document.getElementById('inp-gmaps-key').value = state.gmapsKey;
+    document.getElementById('inp-otd-url').value = state.otdUrl;
+    sModal.classList.add('open');
+  }
+  document.getElementById('btn-settings').addEventListener('click', openSettings);
+  document.getElementById('map-engine-pill').addEventListener('click', openSettings);
+  document.getElementById('btn-sv-status').addEventListener('click', openSettings);
+  document.getElementById('btn-close-settings').addEventListener('click', function(){ sModal.classList.remove('open'); });
+  document.getElementById('btn-save-gmaps').addEventListener('click', function() {
+    var k = document.getElementById('inp-gmaps-key').value.trim();
+    if (!k) { showToast('Enter a valid Google Maps API key'); return; }
+    state.gmapsKey = k; sSet('dt_gmaps_key', k);
+    sModal.classList.remove('open');
+    injectGoogleMaps(k);
+  });
+  document.getElementById('btn-use-offline').addEventListener('click', function() {
+    fallbackToOfflineMap('Offline Fallback');
+    sModal.classList.remove('open');
+    showToast('Switched to Offline Delhi Map');
+  });
+  document.getElementById('btn-copy-worker').addEventListener('click', function(){ sCopy(document.getElementById('worker-code').textContent, 'Worker code copied'); });
+  document.getElementById('btn-save-otd').addEventListener('click', function() {
+    state.otdUrl = document.getElementById('inp-otd-url').value.trim();
+    sSet('dt_otd_url', state.otdUrl);
+    sModal.classList.remove('open');
+    showToast(state.otdUrl ? 'OTD Proxy URL saved' : 'Using Built-in Live Simulation');
+  });
+
+  window.addEventListener('resize', resizeAll);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
